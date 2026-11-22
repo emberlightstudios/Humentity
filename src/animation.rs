@@ -1,7 +1,7 @@
 use crate::{
     NAME_INTERNER,
     basemesh::{BaseMesh, VertexGroups},
-    loaders::{BoneJsonConfig, CharacterProfile, CharacterShape, ReferenceRigAsset},
+    loaders::{BoneJsonConfig, CharacterShapeProfile, CharacterShape, ReferenceRigAsset},
     morphs::MorphError,
     rigs::{RigSpec, SkeletonRootBone, fitted_model_space_bindposes},
     skeleton_lod::BoneMergeConfig,
@@ -135,7 +135,7 @@ pub struct ShapeBakedCorrections {
     pub baked_bone_corrections: Vec<BakedBoneCorrection>,
 }
 pub fn shape_baked_corrections_for_shape(
-    profile: &CharacterProfile,
+    profile: &CharacterShapeProfile,
     templates: &Assets<CharacterTemplate>,
     shapes: &Assets<CharacterShape>,
     basemesh_vertices: &BaseMesh,

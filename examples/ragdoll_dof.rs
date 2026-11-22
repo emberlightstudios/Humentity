@@ -190,7 +190,7 @@ fn main() {
 fn ground_character(
     mut commands: Commands,
     characters: Query<(Entity, &CharacterRef)>,
-    profile_assets: Res<Assets<CharacterProfile>>,
+    profile_assets: Res<Assets<CharacterShapeProfile>>,
     templates: Res<Assets<CharacterTemplate>>,
     shapes: Res<Assets<CharacterShape>>,
     basemesh: Res<BaseMesh>,
@@ -637,7 +637,7 @@ fn add_human(
     asset_server: Res<AssetServer>,
     mut mesh_builder: ResMut<MhcloMeshBuilder>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     mut done: Local<bool>,
 ) {
     if *done {
@@ -658,7 +658,7 @@ fn add_human(
     // ready (see `ground_character`); it starts at the origin.
     commands.spawn((
         Transform::IDENTITY,
-        CharacterRef(profile_assets.add(CharacterProfile::unshaped(template_handle))),
+        CharacterRef(profile_assets.add(CharacterShapeProfile::unshaped(template_handle))),
         BuildCpuSkeleton,
         CharacterRagdoll::None,
         CharacterColliders::new(None),

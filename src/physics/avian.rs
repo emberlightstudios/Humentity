@@ -8,7 +8,7 @@ use crate::{
 };
 use bevy::platform::collections::HashMap;
 
-use crate::loaders::{CharacterProfile, CharacterShape, CharacterTemplate};
+use crate::loaders::{CharacterShapeProfile, CharacterShape, CharacterTemplate};
 use avian3d::prelude::*;
 use bevy::ecs::intern::Internable;
 use bevy::math::{Quat, Vec3};
@@ -256,7 +256,7 @@ pub(crate) fn spawn_colliders(
         ),
         (With<NeedsColliders>, With<SkeletonReady>),
     >,
-    shape_assets: Res<Assets<CharacterProfile>>,
+    shape_assets: Res<Assets<CharacterShapeProfile>>,
     templates: Res<Assets<CharacterTemplate>>,
     character_shapes: Res<Assets<CharacterShape>>,
     basemesh: Res<crate::basemesh::BaseMesh>,

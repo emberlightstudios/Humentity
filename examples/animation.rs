@@ -41,7 +41,7 @@
 //!
 //! A raw GLB scene spawns behind as the unretargeted reference. The baked baby
 //! needs the shape's corrections before its clip can load: this example
-//! derives them from `CharacterProfile` + `CharacterTemplate` (baked deltas)
+//! derives them from `CharacterShapeProfile` + `CharacterTemplate` (baked deltas)
 //! + `BaseMesh` + `RigData` + `VertexGroups`, retrying until the core assets
 //!   are ready and the template deltas are baked.
 //!
@@ -82,7 +82,7 @@ struct ShowcaseAnimations {
     rot_only_clips: Option<Handle<RotationOnlyAnimationAsset>>,
     dynamic_clip: Option<Handle<AnimationClip>>,
     baked_clips: Option<Handle<ShapeBakedAnimationAsset>>,
-    baked_profile: Option<Handle<CharacterProfile>>,
+    baked_profile: Option<Handle<CharacterShapeProfile>>,
 }
 
 #[derive(Component, Clone)]
@@ -104,7 +104,7 @@ fn add_humans(
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut templates: ResMut<Assets<CharacterTemplate>>,
     mut shape_assets: ResMut<Assets<CharacterShape>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     animations: Option<ResMut<ShowcaseAnimations>>,
     mut done: Local<bool>,
 ) {
@@ -152,16 +152,16 @@ fn add_humans(
     // root only, middle owns root + bones, right owns nothing (baked).
     let mut baby_morphs = MorphTargets::default();
     baby_morphs.insert(BABY, 1.);
-    let rot_only_profile = profile_assets.add(CharacterProfile::new(
+    let rot_only_profile = profile_assets.add(CharacterShapeProfile::new(
         template_handle.clone(),
         baby_morphs.clone(),
     ));
-    let dynamic_profile = profile_assets.add(CharacterProfile::new(
+    let dynamic_profile = profile_assets.add(CharacterShapeProfile::new(
         template_handle.clone(),
         baby_morphs.clone(),
     ));
     let baked_profile_handle =
-        profile_assets.add(CharacterProfile::new(template_handle, baby_morphs));
+        profile_assets.add(CharacterShapeProfile::new(template_handle, baby_morphs));
     commands.spawn((
         Transform::from_translation(Vec3::new(-2., 0., 0.)),
         Name::new("RotationOnly"),
@@ -243,7 +243,7 @@ fn load_baked_clip(
     asset_server: Res<AssetServer>,
     basemesh_vertices: Option<Res<BaseMesh>>,
     templates: Res<Assets<CharacterTemplate>>,
-    profile_assets: Res<Assets<CharacterProfile>>,
+    profile_assets: Res<Assets<CharacterShapeProfile>>,
     shape_assets: Res<Assets<CharacterShape>>,
     rig_data: Option<Res<RigData>>,
     vertex_groups: Option<Res<VertexGroups>>,

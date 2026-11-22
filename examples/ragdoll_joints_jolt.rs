@@ -140,7 +140,7 @@ fn add_human(
     asset_server: Res<AssetServer>,
     mut mesh_builder: ResMut<MhcloMeshBuilder>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     mut done: Local<bool>,
 ) {
     if *done {
@@ -156,7 +156,7 @@ fn add_human(
     });
     commands.spawn((
         Transform::from_xyz(0.0, 0.0, 0.0),
-        CharacterRef(profile_assets.add(CharacterProfile::unshaped(template_handle))),
+        CharacterRef(profile_assets.add(CharacterShapeProfile::unshaped(template_handle))),
         BuildCpuSkeleton,
         CharacterRagdoll::Full,
         CharacterColliders::new(None),

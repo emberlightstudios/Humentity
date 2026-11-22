@@ -160,7 +160,7 @@ pub(crate) fn spawn_rig_skeleton(
 #[allow(clippy::type_complexity)]
 pub(crate) fn fit_skeleton_to_shape(
     mut commands: Commands,
-    shape_assets: Res<Assets<CharacterProfile>>,
+    shape_assets: Res<Assets<CharacterShapeProfile>>,
     templates: Res<Assets<CharacterTemplate>>,
     character_shapes: Res<Assets<CharacterShape>>,
     basemesh: Res<BaseMesh>,
@@ -732,7 +732,7 @@ fn teardown_character_state(
 pub(crate) fn on_reset_to_bind_pose(
     trigger: On<ResetToBindPose>,
     characters: Query<(&CharacterRef, &CharacterSkeleton)>,
-    shape_assets: Res<Assets<CharacterProfile>>,
+    shape_assets: Res<Assets<CharacterShapeProfile>>,
     templates: Res<Assets<CharacterTemplate>>,
     character_shapes: Res<Assets<CharacterShape>>,
     basemesh: Res<BaseMesh>,

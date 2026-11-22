@@ -58,7 +58,7 @@ fn add_humans(
     mut mesh_builder: ResMut<MhcloMeshBuilder>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
     mut shape_assets: ResMut<Assets<CharacterShape>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     mut done: Local<bool>,
 ) {
     if *done {
@@ -99,7 +99,7 @@ fn add_humans(
         Name::new("Basemesh"),
         Transform::from_translation(Vec3::new(-2., 0., 0.)),
         InheritedVisibility::default(),
-        CharacterRef(profile_assets.add(CharacterProfile::unshaped(template_handle.clone()))),
+        CharacterRef(profile_assets.add(CharacterShapeProfile::unshaped(template_handle.clone()))),
         BuildCpuSkeleton,
         children![
             (CharacterPart {
@@ -117,7 +117,7 @@ fn add_humans(
         Name::new("Baby"),
         Transform::from_translation(Vec3::new(-1., 0., 0.)),
         InheritedVisibility::default(),
-        CharacterRef(profile_assets.add(CharacterProfile::new(
+        CharacterRef(profile_assets.add(CharacterShapeProfile::new(
             template_handle.clone(),
             morphs.clone(),
         ))),
@@ -138,7 +138,7 @@ fn add_humans(
         Name::new("Bodybuilder"),
         Transform::from_translation(Vec3::new(0., 0., 0.)),
         InheritedVisibility::default(),
-        CharacterRef(profile_assets.add(CharacterProfile::new(
+        CharacterRef(profile_assets.add(CharacterShapeProfile::new(
             template_handle.clone(),
             morphs.clone(),
         ))),
@@ -160,7 +160,7 @@ fn add_humans(
         Name::new("Hybrid normalized"),
         Transform::from_translation(Vec3::new(1., 0., 0.)),
         InheritedVisibility::default(),
-        CharacterRef(profile_assets.add(CharacterProfile::new(
+        CharacterRef(profile_assets.add(CharacterShapeProfile::new(
             template_handle.clone(),
             morphs.clone(),
         ))),
@@ -183,7 +183,7 @@ fn add_humans(
         Name::new("Hybrid unnormalized"),
         Transform::from_translation(Vec3::new(2., 0., 0.)),
         InheritedVisibility::default(),
-        CharacterRef(profile_assets.add(CharacterProfile::new(template_handle, morphs))),
+        CharacterRef(profile_assets.add(CharacterShapeProfile::new(template_handle, morphs))),
         BuildCpuSkeleton,
         children![(
             CharacterPart {

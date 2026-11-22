@@ -5,7 +5,7 @@ use crate::{
     basemesh::BaseMesh,
     gpu::{GpuSkeletonLod, make_gpu_mesh},
     loaders::{
-        CharacterProfile, CharacterShape, CharacterTemplate, MhcloAsset, ObjVertsAsset, TargetAsset,
+        CharacterShapeProfile, CharacterShape, CharacterTemplate, MhcloAsset, ObjVertsAsset, TargetAsset,
     },
     morphs::MakeHumanMorphs,
     rigs::{RigBundleRes, RigData, RigSpec},
@@ -14,10 +14,10 @@ use bevy::platform::collections::{HashMap, HashSet};
 use bevy::{prelude::*, tasks::AsyncComputeTaskPool};
 use crossbeam_channel::{Receiver, Sender};
 
-/// Component that references a [`CharacterProfile`].  Place it on the root entity of a character.
+/// Component that references a [`CharacterShapeProfile`].  Place it on the root entity of a character.
 #[derive(Component, Clone, Debug)]
 #[require(Visibility)]
-pub struct CharacterRef(pub Handle<CharacterProfile>);
+pub struct CharacterRef(pub Handle<CharacterShapeProfile>);
 
 /// Which skeleton a cached mesh was built for.
 ///

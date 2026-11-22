@@ -46,7 +46,7 @@ fn add_human(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
     mut shape_assets: ResMut<Assets<CharacterShape>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
 ) {
     let mut morph_targets = MorphTargets::default();
     morph_targets.insert("gender", 0.);
@@ -129,7 +129,7 @@ fn add_human(
     // unshaped rest body.
     let mut shape_weights = MorphTargets::default();
     shape_weights.insert(FEMALE_SHAPE, 1.);
-    let profile_handle = profile_assets.add(CharacterProfile::new(template_handle, shape_weights));
+    let profile_handle = profile_assets.add(CharacterShapeProfile::new(template_handle, shape_weights));
 
     commands.spawn((
         Name::new("Character"),

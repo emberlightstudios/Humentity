@@ -225,7 +225,7 @@ fn update_mesh_when_ready(
     >,
     parents: Query<&ChildOf>,
     characters: Query<&CharacterRef>,
-    profile_assets: Res<Assets<CharacterProfile>>,
+    profile_assets: Res<Assets<CharacterShapeProfile>>,
     template_overrides: Query<&TemplateOverride>,
     cached_meshes: Res<CachedMhcloMeshHandles>,
     meshes: Res<Assets<Mesh>>,

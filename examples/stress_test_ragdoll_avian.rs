@@ -89,7 +89,7 @@ fn add_humans(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
     mut shape_assets: ResMut<Assets<CharacterShape>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     mut done: Local<bool>,
 ) {
     if *done {
@@ -144,7 +144,7 @@ fn add_humans(
             commands.spawn((
                 Name::new(format!("Char {row},{col}")),
                 Transform::from_translation(Vec3::new(x, 0., z)),
-                CharacterRef(profile_assets.add(CharacterProfile::new(
+                CharacterRef(profile_assets.add(CharacterShapeProfile::new(
                     template_handle.clone(),
                     morphs.clone(),
                 ))),

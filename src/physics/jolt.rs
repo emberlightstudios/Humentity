@@ -28,7 +28,7 @@ use crate::{
     NAME_INTERNER,
     helpers::{RefitCharacter, TeardownCharacter},
     prelude::{
-        CharacterRef, CharacterProfile, CharacterSkeleton, SkeletonLodDisabled, SkeletonReady,
+        CharacterRef, CharacterShapeProfile, CharacterSkeleton, SkeletonLodDisabled, SkeletonReady,
     },
     rigs::{RigData, SkeletalBone},
     spawn_skeleton::CharacterScale,
@@ -364,7 +364,7 @@ pub(crate) fn spawn_colliders(
         ),
         (With<NeedsColliders>, With<SkeletonReady>),
     >,
-    shape_assets: Res<Assets<CharacterProfile>>,
+    shape_assets: Res<Assets<CharacterShapeProfile>>,
     templates: Res<Assets<CharacterTemplate>>,
     character_shapes: Res<Assets<CharacterShape>>,
     basemesh: Res<crate::basemesh::BaseMesh>,

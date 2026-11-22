@@ -63,8 +63,8 @@ pub mod prelude {
         helpers::{RefitCharacter, TeardownCharacter},
         load_and_insert_humentity_assets,
         loaders::{
-            BoneJsonConfig, BoneTransformSpec, CategoryMorphsAsset, CharacterProfile,
-            CharacterProfileAssetLoader, CharacterShape, CharacterShapeAssetLoader, CharacterTemplate,
+            BoneJsonConfig, BoneTransformSpec, CategoryMorphsAsset, CharacterShapeProfile,
+            CharacterShapeProfileAssetLoader, CharacterShape, CharacterShapeAssetLoader, CharacterTemplate,
             CharacterTemplateAssetLoader, CompositeTarget, ProfileError,
             CompositeTargetsAsset, MacroBounds, MacroDataAsset, MacroDataAssetLoader, MhcloAsset,
             MhcloAssetLoader, ObjVertsAsset, ObjVertsAssetLoader, ObjVertsSettings, OppositesAsset,
@@ -217,8 +217,8 @@ impl Plugin for HumentityPlugin {
             .register_asset_loader(loaders::CharacterTemplateAssetLoader)
             .init_asset::<CharacterShape>()
             .register_asset_loader(CharacterShapeAssetLoader)
-            .init_asset::<CharacterProfile>()
-            .register_asset_loader(CharacterProfileAssetLoader)
+            .init_asset::<CharacterShapeProfile>()
+            .register_asset_loader(CharacterShapeProfileAssetLoader)
             .add_systems(
                 Update,
                 (

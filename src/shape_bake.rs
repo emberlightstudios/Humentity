@@ -8,7 +8,7 @@ use bevy::prelude::*;
 
 use crate::{
     basemesh::BaseMesh,
-    loaders::{CharacterProfile, CharacterShape, CharacterTemplate, TargetAsset, TargetDelta},
+    loaders::{CharacterShapeProfile, CharacterShape, CharacterTemplate, TargetAsset, TargetDelta},
     morphs::{MakeHumanMorphs, MorphTargets},
 };
 
@@ -166,7 +166,7 @@ pub(crate) fn enforce_template_frozen(mut events: MessageReader<AssetEvent<Chara
 /// `None` while the template, any of its shapes, or their deltas are not
 /// ready. Callers treat that as "not yet", exactly like a missing asset.
 pub fn blend_helpers_for_profile(
-    profile: &CharacterProfile,
+    profile: &CharacterShapeProfile,
     templates: &Assets<CharacterTemplate>,
     shapes: &Assets<CharacterShape>,
     basemesh_vertices: &[Vec3],

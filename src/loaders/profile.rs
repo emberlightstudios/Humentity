@@ -20,10 +20,10 @@ use crate::{
 /// `*.profile.toml`: a template path plus per-shape weights. Profiles are not
 /// build-once — they only select weights, and every mesh build reads them anew.
 #[derive(Default, TypePath)]
-pub struct CharacterProfileAssetLoader;
+pub struct CharacterShapeProfileAssetLoader;
 
-impl AssetLoader for CharacterProfileAssetLoader {
-    type Asset = CharacterProfile;
+impl AssetLoader for CharacterShapeProfileAssetLoader {
+    type Asset = CharacterShapeProfile;
     type Settings = ();
     type Error = Arc<std::io::Error>;
 
@@ -48,13 +48,13 @@ impl AssetLoader for CharacterProfileAssetLoader {
             .map_err(|e| Arc::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))?;
 
         let template = load_context.load::<CharacterTemplate>(raw.template);
-        Ok(CharacterProfile::new(template, raw.weights))
+        Ok(CharacterShapeProfile::new(template, raw.weights))
     }
 
 }
 
 #[derive(Asset, TypePath, Clone, Debug, Default)]
-pub struct CharacterProfile {
+pub struct CharacterShapeProfile {
     pub template: Handle<CharacterTemplate>,
     /// Shape name → weight. A shape on the template with no entry weighs 0.
     pub weights: MorphTargets,
@@ -67,7 +67,7 @@ pub enum ProfileError {
     UnknownShape(String),
 }
 
-impl CharacterProfile {
+impl CharacterShapeProfile {
     pub fn new(template: Handle<CharacterTemplate>, weights: MorphTargets) -> Self {
         Self { template, weights }
     }

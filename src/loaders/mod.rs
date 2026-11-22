@@ -34,7 +34,7 @@ pub use obj_verts::{
     ObjVertsAsset, ObjVertsAssetLoader, ObjVertsSettings, VertexGroupsAsset,
     VertexGroupsAssetLoader,
 };
-pub use profile::{CharacterProfile, CharacterProfileAssetLoader, ProfileError};
+pub use profile::{CharacterShapeProfile, CharacterShapeProfileAssetLoader, ProfileError};
 pub use reference_rig::ReferenceRigAsset;
 pub use rig_config::{BoneJsonConfig, BoneTransformSpec, RigConfigAsset, RigConfigAssetLoader};
 pub use rig_weights::{RigWeightsAsset, RigWeightsAssetLoader};

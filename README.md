@@ -65,7 +65,7 @@ fn spawn_character(
     mut mesh_builder: ResMut<MhcloMeshBuilder>,
     mut template_assets: ResMut<Assets<CharacterTemplate>>,
     mut shape_assets: ResMut<Assets<CharacterShape>>,
-    mut profile_assets: ResMut<Assets<CharacterProfile>>,
+    mut profile_assets: ResMut<Assets<CharacterShapeProfile>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     // 1. A shape is a reusable asset: MakeHuman sliders, no template, no part
@@ -91,7 +91,7 @@ fn spawn_character(
     let mat = materials.add(StandardMaterial::from_color(Color::WHITE));
 
     commands.spawn((
-        CharacterRef(profile_assets.add(CharacterProfile::new(template, weights))),
+        CharacterRef(profile_assets.add(CharacterShapeProfile::new(template, weights))),
         RootOnlyRetargeting,
         InheritedVisibility::default(),
         children![(
@@ -107,7 +107,7 @@ fn attach_mesh(
     parts: Query<(Entity, &ChildOf, &CharacterPart, Option<&SkinnedMesh>), Without<Mesh3d>>,
     parents: Query<&ChildOf>,
     characters: Query<&CharacterRef>,
-    profile_assets: Res<Assets<CharacterProfile>>,
+    profile_assets: Res<Assets<CharacterShapeProfile>>,
     template_assets: Res<Assets<CharacterTemplate>>,
     shape_assets: Res<Assets<CharacterShape>>,
     meshes: Res<Assets<Mesh>>,
@@ -157,11 +157,11 @@ fn attach_mesh(
 
 2. **Load** — Call `load_and_insert_humentity_assets` to load the MakeHuman basemesh, vertex groups, morph targets, rig config, and rig weights. The reference skeleton hierarchy and bind poses are built from the rig JSON and helper vertices. MPFB roll angles are converted from Blender's Z-up frame to the MakeHuman model's Y-up frame; no reference skeleton GLB is required. Gate the rest on `HumentityAssetsReady`.
 
-3. **Morph** — Create `CharacterShape` assets: named MakeHuman morph slider values, baked once into a sparse delta over basemesh vertices. A shape holds no template and no part, so it is reusable. Then create a `CharacterTemplate` listing those shape handles in order; the template is the mesh-build key and its shape order is the order of the baked morph targets. The template system bakes hundreds of underlying MakeHuman shape keys into a compact set of morph targets. Finally a `CharacterProfile` (template handle + one weight per shape) says which shapes this character shows.
+3. **Morph** — Create `CharacterShape` assets: named MakeHuman morph slider values, baked once into a sparse delta over basemesh vertices. A shape holds no template and no part, so it is reusable. Then create a `CharacterTemplate` listing those shape handles in order; the template is the mesh-build key and its shape order is the order of the baked morph targets. The template system bakes hundreds of underlying MakeHuman shape keys into a compact set of morph targets. Finally a `CharacterShapeProfile` (template handle + one weight per shape) says which shapes this character shows.
 
 4. **Build** — Trigger a `LoadAssetMeshJob` (single or stitched) via the `MhcloMeshBuilder` resource. The job loads OBJ data and morph targets, then spawns a background thread to build the final mesh with the correct bone weights for the requested LOD. The result is sent back over a channel and cached in `CachedMhcloMeshHandles`. This is non-blocking — the main thread continues while the mesh is built asynchronously. CPU meshes use `MeshBuildLod::Cpu(lod)`; GPU crowd meshes use `MeshBuildLod::Gpu`.
 
-5. **Spawn** — Create a `CharacterRef` entity (a `CharacterProfile` handle) with `CharacterPart` children (CPU) or `GpuCharacterPart` children (GPU crowd). CPU parts name their skeleton LOD; GPU parts always build on the single `GpuSkeletonLod` skeleton.
+5. **Spawn** — Create a `CharacterRef` entity (a `CharacterShapeProfile` handle) with `CharacterPart` children (CPU) or `GpuCharacterPart` children (GPU crowd). CPU parts name their skeleton LOD; GPU parts always build on the single `GpuSkeletonLod` skeleton.
 
 6. **Rig** — The plugin spawns one full skeleton per CPU character, fits its bone transforms to the morphed shape, computes the inverse bindposes, and sets up `SkinnedMesh` on each part over the surviving bone subset for its LOD level. `CharacterScale` on the `CharacterRef` scales the skeleton root (bones and skinned mesh follow).
 
