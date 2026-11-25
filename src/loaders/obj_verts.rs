@@ -69,7 +69,6 @@ impl AssetLoader for ObjVertsAssetLoader {
             is_basemesh_helpers: settings.is_basemesh_helpers,
         })
     }
-
 }
 
 #[derive(Asset, TypePath, Clone, Debug, Deserialize, Deref)]
@@ -94,5 +93,4 @@ impl AssetLoader for VertexGroupsAssetLoader {
         serde_json::from_slice::<VertexGroupsAsset>(&bytes)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string()))
     }
-
 }

@@ -121,5 +121,4 @@ impl AssetLoader for TargetManifestAssetLoader {
 
         Ok(CompositeTargetsAsset(interned))
     }
-
 }

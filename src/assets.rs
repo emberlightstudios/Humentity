@@ -9,8 +9,8 @@ use crate::{
     prelude::*,
     rigs::RigSpec,
 };
-use bevy::platform::collections::HashMap;
 use bevy::mesh::morph::MorphAttributes;
+use bevy::platform::collections::HashMap;
 use bevy::{asset::RenderAssetUsages, prelude::*};
 use std::sync::{Arc, RwLock};
 
@@ -240,7 +240,8 @@ pub(crate) fn build_final_meshes_mhclo(
             let mut morph_attrs = vec![];
 
             for shape in mesh_template_shapes.iter() {
-                let Some(Some(shape_mesh)) = shape_meshes.get(&(i_mesh, shape.name().to_string())) else {
+                let Some(Some(shape_mesh)) = shape_meshes.get(&(i_mesh, shape.name().to_string()))
+                else {
                     continue;
                 };
                 let mut morph = Vec::<MorphAttributes>::new();

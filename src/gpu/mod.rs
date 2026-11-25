@@ -48,7 +48,8 @@ use bevy::{
     platform::collections::AlignedVec,
     prelude::*,
     render::{
-        Render, RenderApp, RenderStartup, RenderSystems, extract_resource::ExtractResourcePlugin,
+        Render, RenderApp, RenderStartup, RenderSystems,
+        extract_resource::ExtractResourcePlugin,
         storage::{ShaderBuffer, ShaderBufferData},
     },
     shader::load_shader_library,

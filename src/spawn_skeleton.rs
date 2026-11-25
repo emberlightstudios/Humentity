@@ -5,10 +5,10 @@ use crate::{
     prelude::*,
     rigs::{BuiltRigs, RigBundleRes, RigData, SkeletonRootBone},
     shape_bake::blend_helpers_for_profile,
-    spawn_mesh::CharacterRef,
     skeleton_lod::{
         MAX_LODS, MergeIntoKeptBone, SkeletonLodConfig, all_children_of, skeleton_merge_config_for,
     },
+    spawn_mesh::CharacterRef,
 };
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::{
@@ -200,9 +200,12 @@ pub(crate) fn fit_skeleton_to_shape(
         // Blend this character's morphed helpers on demand: base plus each
         // shape's baked delta times the character's weight. Cheap (~13k
         // verts), synchronous, no per-character background task or cache.
-        let Some(helpers) =
-            blend_helpers_for_profile(shape_asset, &templates, &character_shapes, &basemesh.vertices)
-        else {
+        let Some(helpers) = blend_helpers_for_profile(
+            shape_asset,
+            &templates,
+            &character_shapes,
+            &basemesh.vertices,
+        ) else {
             continue;
         };
         let Some(rig_spec) = rig_data.0.as_ref() else {
@@ -751,9 +754,12 @@ pub(crate) fn on_reset_to_bind_pose(
     let Some(shape_asset) = shape_assets.get(&character_shape.0) else {
         return;
     };
-    let Some(blended_helpers) =
-        blend_helpers_for_profile(shape_asset, &templates, &character_shapes, &basemesh.vertices)
-    else {
+    let Some(blended_helpers) = blend_helpers_for_profile(
+        shape_asset,
+        &templates,
+        &character_shapes,
+        &basemesh.vertices,
+    ) else {
         return;
     };
     let Some(rig_spec) = rig_data.0.as_ref() else {

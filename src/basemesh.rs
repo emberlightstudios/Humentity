@@ -1,8 +1,8 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
-use bevy::platform::collections::HashMap;
 use bevy::asset::AssetPath;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::loaders::ObjVertsSettings;

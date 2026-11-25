@@ -6,13 +6,13 @@
 
 mod shared;
 
-use bevy::platform::collections::HashMap;
 use bevy::feathers::FeathersPlugins;
 use bevy::feathers::controls::FeathersButton;
 use bevy::feathers::controls::FeathersSlider;
 use bevy::feathers::dark_theme::create_dark_theme;
 use bevy::feathers::theme::ThemedText;
 use bevy::feathers::theme::UiTheme;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::scene::CommandsSceneExt;
 use bevy::tasks::AsyncComputeTaskPool;

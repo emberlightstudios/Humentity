@@ -17,9 +17,9 @@
 use bevy::{prelude::*, render::storage::ShaderBuffer};
 
 use super::{
-    set_shader_buffer_bytes,
     bank::GpuRenderHandles,
     config::{BLEND_CAP, SHAPE_CAP},
+    set_shader_buffer_bytes,
 };
 
 /// Per-instance animation state. `weights` ease toward `targets` each frame;
@@ -270,7 +270,10 @@ pub(super) fn update_instance_clocks(
         }
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.shape_weights) {
-        set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(shape_flat).to_vec());
+        set_shader_buffer_bytes(
+            &mut buffer,
+            bytemuck::cast_slice::<_, u8>(shape_flat).to_vec(),
+        );
     }
     // Root scales ride their own buffer: one float per instance.
     let root_flat = &mut scratch.root_scales;
@@ -280,6 +283,9 @@ pub(super) fn update_instance_clocks(
         root_flat.push(anims.root_scales.get(i).copied().unwrap_or(1.0));
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.root_scales) {
-        set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(root_flat).to_vec());
+        set_shader_buffer_bytes(
+            &mut buffer,
+            bytemuck::cast_slice::<_, u8>(root_flat).to_vec(),
+        );
     }
 }

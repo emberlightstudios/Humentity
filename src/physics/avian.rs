@@ -8,7 +8,7 @@ use crate::{
 };
 use bevy::platform::collections::HashMap;
 
-use crate::loaders::{CharacterShapeProfile, CharacterShape, CharacterTemplate};
+use crate::loaders::{CharacterShape, CharacterShapeProfile, CharacterTemplate};
 use avian3d::prelude::*;
 use bevy::ecs::intern::Internable;
 use bevy::math::{Quat, Vec3};

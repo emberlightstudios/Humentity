@@ -5,7 +5,8 @@ use crate::{
     basemesh::BaseMesh,
     gpu::{GpuSkeletonLod, make_gpu_mesh},
     loaders::{
-        CharacterShapeProfile, CharacterShape, CharacterTemplate, MhcloAsset, ObjVertsAsset, TargetAsset,
+        CharacterShape, CharacterShapeProfile, CharacterTemplate, MhcloAsset, ObjVertsAsset,
+        TargetAsset,
     },
     morphs::MakeHumanMorphs,
     rigs::{RigBundleRes, RigData, RigSpec},
@@ -453,8 +454,10 @@ pub(crate) fn build_single_mesh_process(
         // and no retry. Handles are cheap; the entry is reused by later jobs.
 
         let template = template.clone();
-        let shapes_for_build: Vec<CharacterShape> =
-            resolved_shapes.iter().map(|shape| (*shape).clone()).collect();
+        let shapes_for_build: Vec<CharacterShape> = resolved_shapes
+            .iter()
+            .map(|shape| (*shape).clone())
+            .collect();
         let mh_morphs = morphs.targets.clone();
 
         let (lod_bone_names, lod_weights) = rig_bundle

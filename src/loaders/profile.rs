@@ -50,7 +50,6 @@ impl AssetLoader for CharacterShapeProfileAssetLoader {
         let template = load_context.load::<CharacterTemplate>(raw.template);
         Ok(CharacterShapeProfile::new(template, raw.weights))
     }
-
 }
 
 #[derive(Asset, TypePath, Clone, Debug, Default)]

@@ -129,7 +129,8 @@ fn add_human(
     // unshaped rest body.
     let mut shape_weights = MorphTargets::default();
     shape_weights.insert(FEMALE_SHAPE, 1.);
-    let profile_handle = profile_assets.add(CharacterShapeProfile::new(template_handle, shape_weights));
+    let profile_handle =
+        profile_assets.add(CharacterShapeProfile::new(template_handle, shape_weights));
 
     commands.spawn((
         Name::new("Character"),

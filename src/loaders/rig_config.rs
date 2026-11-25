@@ -85,5 +85,4 @@ impl AssetLoader for RigConfigAssetLoader {
 
         Ok(RigConfigAsset { bones, rig_name })
     }
-
 }

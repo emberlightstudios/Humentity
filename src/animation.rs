@@ -1,14 +1,14 @@
 use crate::{
     NAME_INTERNER,
     basemesh::{BaseMesh, VertexGroups},
-    loaders::{BoneJsonConfig, CharacterShapeProfile, CharacterShape, ReferenceRigAsset},
+    loaders::CharacterTemplate,
+    loaders::{BoneJsonConfig, CharacterShape, CharacterShapeProfile, ReferenceRigAsset},
     morphs::MorphError,
     rigs::{RigSpec, SkeletonRootBone, fitted_model_space_bindposes},
-    skeleton_lod::BoneMergeConfig,
     shape_bake::blend_helpers,
+    skeleton_lod::BoneMergeConfig,
     spawn_mesh::CharacterRef,
     spawn_skeleton::{CharacterSkeleton, SkeletonLodDisabled},
-    loaders::CharacterTemplate,
 };
 use bevy::platform::collections::HashMap;
 use bevy::{ecs::intern::Internable, prelude::*};
@@ -152,7 +152,8 @@ pub fn shape_baked_corrections_for_shape(
     let weights = profile
         .resolve_weights(templates, shapes)
         .map_err(|_| MorphError::TargetNotFound("profile weights do not resolve"))?;
-    if basemesh_vertices.vertices.is_empty() || resolved_shapes.iter().any(|shape| !shape.is_baked())
+    if basemesh_vertices.vertices.is_empty()
+        || resolved_shapes.iter().any(|shape| !shape.is_baked())
     {
         return Err(MorphError::TargetNotFound("shape deltas not baked yet"));
     }
@@ -344,10 +345,7 @@ fn parent_space_direction_fix_for_segment(
 pub(crate) fn rescale_dynamic_retargeting(
     characters: Query<(&CharacterSkeleton, Option<&AnimationPlayer>), With<DynamicRetargeting>>,
     root_bones: Query<&SkeletonRootBone>,
-    mut bone_transforms: Query<
-        &mut Transform,
-        (Without<CharacterRef>, Allow<SkeletonLodDisabled>),
-    >,
+    mut bone_transforms: Query<&mut Transform, (Without<CharacterRef>, Allow<SkeletonLodDisabled>)>,
 ) {
     for (character_skeleton, character_animation_player) in &characters {
         let Some(active_animation_player) = character_animation_player else {

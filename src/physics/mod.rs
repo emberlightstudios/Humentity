@@ -1,10 +1,7 @@
 // Shared constants consumed by the physics backend submodule: without a
 // backend nothing reads them, so silence dead-code there instead of hiding
 // real warnings when a backend is on.
-#![cfg_attr(
-    not(any(feature = "avian", feature = "jolt")),
-    allow(dead_code)
-)]
+#![cfg_attr(not(any(feature = "avian", feature = "jolt")), allow(dead_code))]
 
 use bevy::prelude::*;
 

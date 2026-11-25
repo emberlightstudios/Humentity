@@ -62,5 +62,4 @@ impl AssetLoader for RigWeightsAssetLoader {
 
         Ok(RigWeightsAsset { weights, rig_name })
     }
-
 }

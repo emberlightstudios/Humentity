@@ -22,8 +22,8 @@
 
 mod shared;
 
-use bevy::platform::collections::HashMap;
 use avian3d::prelude::*;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use humentity::prelude::*;
 use shared::setup_app;

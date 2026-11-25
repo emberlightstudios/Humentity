@@ -76,7 +76,8 @@ fn add_humans(
     // Weights resolve against the profile's template, so only shapes on the
     // body template may be weighted here. The head-only `jawOpen` shape is
     // still a morph target on the head mesh, at weight 0.
-    let profile_handle = profile_assets.add(CharacterShapeProfile::new(body_template_handle, morphs));
+    let profile_handle =
+        profile_assets.add(CharacterShapeProfile::new(body_template_handle, morphs));
 
     commands.spawn((
         Name::new("Stitched"),

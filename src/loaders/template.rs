@@ -88,5 +88,4 @@ impl AssetLoader for CharacterTemplateAssetLoader {
         template.name = name.to_string();
         Ok(template)
     }
-
 }

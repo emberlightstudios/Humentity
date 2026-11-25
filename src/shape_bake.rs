@@ -8,7 +8,7 @@ use bevy::prelude::*;
 
 use crate::{
     basemesh::BaseMesh,
-    loaders::{CharacterShapeProfile, CharacterShape, CharacterTemplate, TargetAsset, TargetDelta},
+    loaders::{CharacterShape, CharacterShapeProfile, CharacterTemplate, TargetAsset, TargetDelta},
     morphs::{MakeHumanMorphs, MorphTargets},
 };
 

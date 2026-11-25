@@ -27,7 +27,6 @@ use crate::{
 };
 
 use super::{
-    set_shader_buffer_bytes,
     bank::{
         BIND_POSE_CLIP, BIND_POSE_SLOT, BakedClip, BankSlot, GpuAnimationBank, GpuAnimationReady,
         GpuBakeJobs, GpuRenderHandles,
@@ -36,6 +35,7 @@ use super::{
         BLEND_CAP, CLIP_CAP, GpuBlendWeights, GpuCrowdConfig, GpuSkeletonLod, SHAPE_CAP,
         pose_grid_side,
     },
+    set_shader_buffer_bytes,
     state::GpuInstanceAnims,
 };
 
@@ -459,7 +459,10 @@ pub(super) fn upload_bone_masks(
         let Some(mut mask_buffer) = buffers.get_mut(&handles.clip_masks) else {
             return;
         };
-        set_shader_buffer_bytes(&mut mask_buffer, bytemuck::cast_slice::<_, u8>(&bank.bone_masks).to_vec());
+        set_shader_buffer_bytes(
+            &mut mask_buffer,
+            bytemuck::cast_slice::<_, u8>(&bank.bone_masks).to_vec(),
+        );
     }
     let (offsets, counts, durations, modes) = bank.tables();
     if let Some(mut uniforms) = buffers.get_mut(&handles.uniforms) {
@@ -608,7 +611,10 @@ pub(super) fn collect_clip_bakes(
         handles.durations = durations.clone();
         handles.modes = modes.clone();
         if let Some(mut frames) = buffers.get_mut(&handles.frames) {
-            set_shader_buffer_bytes(&mut frames, bytemuck::cast_slice::<_, u8>(&bank.frames).to_vec());
+            set_shader_buffer_bytes(
+                &mut frames,
+                bytemuck::cast_slice::<_, u8>(&bank.frames).to_vec(),
+            );
         }
         if let Some(mut uniforms) = buffers.get_mut(&handles.uniforms) {
             set_shader_buffer_bytes(
@@ -716,16 +722,25 @@ pub(super) fn upload_shape_buffers(
         direction_adjust.extend_from_slice(&shape.translation_direction_adjust);
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.shape_translations) {
-        set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(&translations).to_vec());
+        set_shader_buffer_bytes(
+            &mut buffer,
+            bytemuck::cast_slice::<_, u8>(&translations).to_vec(),
+        );
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.shape_inv_binds) {
-        set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(&inv_binds).to_vec());
+        set_shader_buffer_bytes(
+            &mut buffer,
+            bytemuck::cast_slice::<_, u8>(&inv_binds).to_vec(),
+        );
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.shape_ratios) {
         set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(&ratios).to_vec());
     }
     if let Some(mut buffer) = buffers.get_mut(&handles.shape_direction_adjust) {
-        set_shader_buffer_bytes(&mut buffer, bytemuck::cast_slice::<_, u8>(&direction_adjust).to_vec());
+        set_shader_buffer_bytes(
+            &mut buffer,
+            bytemuck::cast_slice::<_, u8>(&direction_adjust).to_vec(),
+        );
     }
     handles.shape_count = shapes.shapes.len() as u32 + 1;
     // Publish the new shape count so the pose shader can clamp shape indices

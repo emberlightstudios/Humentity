@@ -98,4 +98,3 @@ impl AssetLoader for CharacterShapeAssetLoader {
         Ok(CharacterShape::new(name, raw.morphs))
     }
 }
-
