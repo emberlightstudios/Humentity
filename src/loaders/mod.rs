@@ -29,7 +29,7 @@ pub use composite_target_manifest::{
     TargetManifestAssetLoader,
 };
 pub use macro_json::{MacroBounds, MacroDataAsset, MacroDataAssetLoader};
-pub use mhclo::{MhcloAsset, MhcloAssetLoader, MhcloVertexMap};
+pub use mhclo::{MhcloAsset, MhcloAssetLoader, MhcloScaleAxis, MhcloVertexMap};
 pub use obj_verts::{
     ObjVertsAsset, ObjVertsAssetLoader, ObjVertsSettings, VertexGroupsAsset,
     VertexGroupsAssetLoader,

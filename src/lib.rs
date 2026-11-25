@@ -63,13 +63,14 @@ pub mod prelude {
         helpers::{RefitCharacter, TeardownCharacter},
         load_and_insert_humentity_assets,
         loaders::{
-            BoneJsonConfig, BoneTransformSpec, CategoryMorphsAsset, CharacterShapeProfile,
-            CharacterShapeProfileAssetLoader, CharacterShape, CharacterShapeAssetLoader, CharacterTemplate,
-            CharacterTemplateAssetLoader, CompositeTarget, ProfileError,
+            BoneJsonConfig, BoneTransformSpec, CategoryMorphsAsset, CharacterShape,
+            CharacterShapeAssetLoader, CharacterShapeProfile, CharacterShapeProfileAssetLoader,
+            CharacterTemplate, CharacterTemplateAssetLoader, CompositeTarget,
             CompositeTargetsAsset, MacroBounds, MacroDataAsset, MacroDataAssetLoader, MhcloAsset,
-            MhcloAssetLoader, ObjVertsAsset, ObjVertsAssetLoader, ObjVertsSettings, OppositesAsset,
-            ReferenceRigAsset, RigConfigAsset, RigConfigAssetLoader, RigWeightsAsset,
-            RigWeightsAssetLoader, RotationOnlyAnimationAsset, RotationOnlyAnimationAssetLoader,
+            MhcloAssetLoader, MhcloScaleAxis, MhcloVertexMap, ObjVertsAsset, ObjVertsAssetLoader,
+            ObjVertsSettings, OppositesAsset, ProfileError, ReferenceRigAsset, RigConfigAsset,
+            RigConfigAssetLoader, RigWeightsAsset, RigWeightsAssetLoader,
+            RotationOnlyAnimationAsset, RotationOnlyAnimationAssetLoader,
             RotationOnlyAnimationSettings, ShapeBakeRequest, ShapeBakedAnimationAsset,
             ShapeBakedAnimationAssetLoader, ShapeBakedAnimationSettings, TargetAsset,
             TargetAssetLoader, TargetDelta, TargetManifestAssetLoader, VertexGroupsAsset,
@@ -78,6 +79,7 @@ pub mod prelude {
         mesh_ops::{generate_mhid_lookup, generate_vertex_map, get_vertex_positions},
         morphs::{MakeHumanMorphs, MorphError, MorphTargets, adjust_helpers_to_morphs},
         rigs::{RigData, RigSpec, SkeletalBone, SkeletonRootBone},
+        shape_bake::{blend_helpers, blend_helpers_for_profile},
         skeleton_lod::{
             BoneMergeConfig, MAX_LODS, MergeIntoKeptBone, RigBundle, SkeletonLodConfig,
             SkeletonLodData, skeleton_merge_config_for,
@@ -91,7 +93,6 @@ pub mod prelude {
             BuildCpuSkeleton, CharacterScale, CharacterSkeleton, ResetToBindPose,
             SkeletonLodDisabled, SkeletonLodState, SkeletonReady,
         },
-        shape_bake::{blend_helpers, blend_helpers_for_profile},
     };
 }
 
