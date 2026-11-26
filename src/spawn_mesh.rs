@@ -426,6 +426,15 @@ pub(crate) fn build_single_mesh_process(
         let Some(resolved_shapes) = template.resolved_shapes(shape_assets) else {
             return;
         };
+        // Not an error: the job stays in `LoadedObj` and this process runs
+        // again on the next frame. That retry is also the failure mode — a
+        // shape whose names never become loaded targets leaves the job polling
+        // every frame forever, with no mesh, no log line and no error. The way
+        // in is a shape added while `MakeHumanMorphs` did not exist yet: the
+        // resolver was not running, so its `Added` event expired unread and no
+        // later event mentions it. (Had the resolver run, it would panic on the
+        // missing morph data instead of stalling.) Nothing bounds the retry —
+        // `AssetLoadState` has no failed variant — so nothing reports it.
         if !morphs.has_targets_for_shapes(&resolved_shapes) {
             return;
         }
@@ -575,6 +584,8 @@ fn build_stitched_meshes_process(
             let Some(resolved) = template.resolved_shapes(shape_assets) else {
                 return;
             };
+            // Same permanent-wait hazard as the single build above: a shape
+            // that never resolves makes this job poll every frame, silently.
             if !morphs.has_targets_for_shapes(&resolved) {
                 return;
             }
