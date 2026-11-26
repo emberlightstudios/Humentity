@@ -72,6 +72,6 @@ too_many_arguments = {level = "allow", priority = 16 }
 type_complexity = {level = "allow", priority = 10 }
 
 [lints.rust]
-nonstandard-style = "deny"
-future-incompatible = "deny"
+nonstandard_style = "deny"
+future_incompatible = "deny"
 non_local_definitions = "deny"
