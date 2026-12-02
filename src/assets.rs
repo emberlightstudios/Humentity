@@ -197,6 +197,15 @@ pub(crate) fn build_final_meshes_mhclo(
         );
     }
 
+    // Smooth the base meshes across parts.  Adjacent parts duplicate their cut
+    // ring vertices at bitwise-identical positions, so averaging by position is
+    // what removes the normal discontinuity along a seam; doing it per part (as
+    // the single-mesh path does) leaves each side of a cut with its own normal.
+    {
+        let mut base_meshes: Vec<&mut Mesh> = input_meshes.iter_mut().collect();
+        fix_normals_multiple(&mut base_meshes);
+    }
+
     // Key by (mesh index, shape name): two templates may define the same shape
     // name with different morph maps, and each mesh needs its own fitted
     // variant. A bare shape-name key would share the first-built entry across
@@ -216,13 +225,31 @@ pub(crate) fn build_final_meshes_mhclo(
                 &vertex_map[i_mesh],
             )));
         }
-        let mut tmp_mesh_vec = mesh_shapes
-            .iter_mut()
-            .filter_map(|m| m.as_mut())
-            .collect::<Vec<_>>();
-        fix_normals_multiple(&mut tmp_mesh_vec);
         for (mesh_shape, fitted) in mesh_template_shapes.iter().zip(mesh_shapes) {
             shape_meshes.insert((i_mesh, mesh_shape.name().to_string()), fitted);
+        }
+    }
+
+    // Smooth each blend shape across the parts that carry it.  This has to be a
+    // separate pass from the per-part fit: the seam only closes if the shape
+    // meshes of adjacent parts are averaged together, not each part's own
+    // variants among themselves.
+    let mut shape_names: Vec<String> = vec![];
+    for shapes in shapes_per_mesh {
+        for shape in shapes {
+            if !shape_names.iter().any(|name| name == shape.name()) {
+                shape_names.push(shape.name().to_string());
+            }
+        }
+    }
+    for name in shape_names {
+        let mut group: Vec<&mut Mesh> = shape_meshes
+            .iter_mut()
+            .filter(|((_, shape_name), _)| shape_name == &name)
+            .filter_map(|(_, mesh)| mesh.as_mut())
+            .collect();
+        if group.len() > 1 {
+            fix_normals_multiple(&mut group);
         }
     }
 
