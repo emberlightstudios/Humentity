@@ -1043,6 +1043,12 @@ pub(crate) fn tag_ragdoll_parts(
         let Ok(mut colliders) = characters.get_mut(owner.0) else {
             continue; // Transient: character torn down before bake flushed.
         };
+        if !colliders.ragdoll_entities.contains(&spec_entity) {
+            // A rebuild replaced this spec before its bake was tagged. Its
+            // parts are about to be despawned and must not enter the fresh map.
+            commands.entity(spec_entity).insert(SpecTagged);
+            continue;
+        }
         for (part_index, part_entity) in baked.part_entities.iter().enumerate() {
             let Some(&bone) = bones.0.get(part_index) else {
                 continue;
