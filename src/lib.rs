@@ -34,7 +34,7 @@ pub mod prelude {
     #[cfg(feature = "jolt")]
     pub use crate::physics::jolt::{
         BoneForCollider, CharacterColliders, CharacterRagdoll, ColliderForCharacter,
-        ColliderOffset, RagdollCollisionLayers, RagdollStateChanged,
+        ColliderOffset, Dismember, RagdollCollisionLayers, RagdollStateChanged,
     };
     pub use crate::physics::{
         COLLIDERS, ColliderBone, HumentityRagdollSystemSet, RagdollDamping, RagdollDensity,
@@ -355,6 +355,7 @@ impl Plugin for HumentityPlugin {
                         .after(AnimationSystems)
                         .before(TransformSystems::Propagate),
                 )
+                .add_observer(physics::jolt::on_dismember)
                 .add_observer(physics::jolt::on_teardown_character)
                 .add_observer(physics::jolt::on_refit_character);
         }

@@ -9,7 +9,7 @@
 //! mass stabilization, priorities, no-collide, body creation, pose sync —
 //! lives in `bevy_jolt`.
 
-use bevy::platform::collections::HashMap;
+use bevy::platform::collections::{HashMap, HashSet};
 
 use crate::loaders::{CharacterShape, CharacterTemplate};
 use bevy::ecs::intern::Internable;
@@ -69,12 +69,32 @@ impl RagdollCollisionLayers {
 }
 
 /// Whether ragdoll physics is active: `None` rides the animation as kinematic
-/// hitboxes, `Full` simulates every part as dynamic.
+/// hitboxes, `Full` simulates every part as dynamic, and `Partial` simulates
+/// only the listed bones (the rest stay kinematic and follow their bones).
 #[derive(Component, Debug, Clone, PartialEq, Eq, Default)]
 pub enum CharacterRagdoll {
     #[default]
     None,
     Full,
+    /// Only the listed bones are made dynamic; all others stay kinematic.
+    ///
+    /// The listed bones may belong to any part of the skeleton, but a
+    /// kinematic bone whose parent is dynamic is driven through a hierarchy
+    /// that the dynamic parent is rewriting every frame; keep the simulated
+    /// set a descendant-closed branch (an arm, a leg) unless the parent is
+    /// kinematic too.
+    Partial(Vec<ColliderBone>),
+}
+
+impl CharacterRagdoll {
+    /// Whether the collider for `bone` simulates in this state.
+    pub(crate) fn is_dynamic(&self, bone: ColliderBone) -> bool {
+        match self {
+            CharacterRagdoll::None => false,
+            CharacterRagdoll::Full => true,
+            CharacterRagdoll::Partial(bones) => bones.contains(&bone),
+        }
+    }
 }
 
 /// Fired from [`set_ragdoll_state`](crate::physics::jolt::set_ragdoll_state)
@@ -87,12 +107,19 @@ pub struct RagdollStateChanged {
 }
 
 /// Bone ↔ baked-part mapping, built at spawn and filled when the spec bakes.
+///
+/// A character owns one ragdoll spec per connected group of collider bones
+/// (one after spawn, more after [`Dismember`]), so the maps below cover every
+/// spec's parts at once.
 #[derive(Component, Default)]
 pub struct CharacterColliders {
     pub bone_entities: HashMap<ColliderBone, Entity>,
     pub collider_entities: HashMap<ColliderBone, Entity>,
-    pub ragdoll_entity: Option<Entity>,
-    pub part_order: Vec<ColliderBone>,
+    /// Every ragdoll spec this character owns.
+    pub ragdoll_entities: Vec<Entity>,
+    /// Each collider's offset, shape and joint frame: fixed at spawn, read by
+    /// a rebuild so it never has to measure or bake shapes again.
+    pub(crate) geometry: ColliderGeometry,
 }
 
 impl CharacterColliders {
@@ -100,6 +127,34 @@ impl CharacterColliders {
         Self::default()
     }
 }
+
+/// What a rebuild needs to know about each collider.
+#[derive(Default, Clone)]
+pub(crate) struct ColliderGeometry {
+    pub offsets: HashMap<ColliderBone, ColliderOffset>,
+    pub shapes: HashMap<ColliderBone, bevy_jolt::RagdollShape>,
+    /// The joint bone whose origin anchors this collider's joint (chest at
+    /// `spine03`, head at `neck02`, limbs at their own bone).
+    pub anchors: HashMap<ColliderBone, Entity>,
+    /// Framed axes for shoulders and ankles, in each side's seated frame.
+    pub framed: HashMap<ColliderBone, FramedAxes>,
+}
+
+/// A framed joint's cone center and plane reference, carried in local part
+/// frames so a rebuild can rotate them to the current pose.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FramedAxes {
+    pub center_local: Vec3,
+    pub plane_local: Vec3,
+}
+
+/// Which collider each baked part of one spec stands for, in spec order.
+#[derive(Component, Clone, Debug)]
+pub(crate) struct SpecBones(pub Vec<ColliderBone>);
+
+/// Set once a spec's baked parts have been tagged into the owner's map.
+#[derive(Component)]
+pub(crate) struct SpecTagged;
 
 /// Offset between a collider body and its skeleton joint, both directions.
 /// Precomputed once so the per-frame sync never inverts a matrix.
@@ -139,12 +194,6 @@ pub(crate) struct PendingRagdollApply;
 /// bake tagger).
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct SpecOwner(pub(crate) Entity);
-
-/// Seated offsets in spec order, waiting for the bake tagger.
-#[derive(Component)]
-pub(crate) struct PendingOffsets {
-    pub(crate) offsets: Vec<ColliderOffset>,
-}
 
 /// Fixed anatomical joint limits (radians). Hinges (elbows, knees) use
 /// `angle_min`/`angle_max`; everything else is a swing-twist cone (`swing`)
@@ -453,7 +502,7 @@ pub(crate) fn spawn_colliders(
         // Bodies bake kinematic (hitbox mode): flips only change motion.
         let mut parts: Vec<bevy_jolt::RagdollPart> = Vec::with_capacity(COLLIDERS.len());
         let mut part_order = Vec::with_capacity(COLLIDERS.len());
-        let mut offsets = Vec::with_capacity(COLLIDERS.len());
+        let mut geometry = ColliderGeometry::default();
         let mut part_index_of: HashMap<ColliderBone, usize> = HashMap::default();
         for &collider in &COLLIDERS {
             let collider_slot = collider_index(collider);
@@ -479,19 +528,29 @@ pub(crate) fn spawn_colliders(
                 .and_then(|anchor_bone| joint_to_model_map.get(anchor_bone))
                 .map(|anchor_to_model| (character_world * *anchor_to_model).translation)
                 .unwrap_or(part_world.translation);
+            // The anchor bone entity, for a runtime rebuild that reads the
+            // live joint pose instead of the bind-pose frame.
+            if let Some(anchor_bone) = joint_anchor_bone(collider)
+                && let Some(&anchor_entity) = skeleton
+                    .bone_map
+                    .get(NAME_INTERNER.intern(anchor_bone).leak())
+            {
+                geometry.anchors.insert(collider, anchor_entity);
+            }
             let parent_part = get_collider_parent(collider)
                 .and_then(|parent| part_index_of.get(&parent).copied());
             part_index_of.insert(collider, parts.len());
             part_order.push(collider);
-            offsets.push(offset);
             // Framed joints aim the cone along the anatomical axis instead of
             // body-local Y: ankles bisect toes-forward/toes-down, shoulders
             // point down the arm (laterally outward, not down like the hips).
+            // The axes are stored in each side's local frame so a rebuild can
+            // carry them through a different pose.
             let character_parent_seated = parent_part
                 .and_then(|character_parent_index| parts.get(character_parent_index))
                 .map(|character_parent_part| character_parent_part.part_rotation)
                 .unwrap_or(character_world.rotation);
-            let joint = match collider {
+            let (joint, framed) = match collider {
                 ColliderBone::LeftFoot | ColliderBone::RightFoot => {
                     let character_foot_world = character_world.rotation
                         * (foot_toe_model(helpers, collider) - joint_to_model.translation);
@@ -499,13 +558,21 @@ pub(crate) fn spawn_colliders(
                         .and_then(|character_parent_index| parts.get(character_parent_index))
                         .map(|character_parent_part| character_parent_part.part_rotation * Vec3::Y)
                         .unwrap_or(character_world.rotation * Vec3::Y);
-                    framed_limb_joint_for(
-                        collider,
-                        anchor,
-                        character_parent_seated,
-                        part_world.rotation,
-                        ankle_cone_center_world(character_foot_world, character_shin_world),
-                        character_shin_world,
+                    let center_world = ankle_cone_center_world(character_foot_world, character_shin_world);
+                    let framed = FramedAxes {
+                        center_local: part_world.rotation.inverse() * center_world,
+                        plane_local: character_parent_seated.inverse() * character_shin_world,
+                    };
+                    (
+                        framed_limb_joint_for(
+                            collider,
+                            anchor,
+                            character_parent_seated,
+                            part_world.rotation,
+                            center_world,
+                            character_shin_world,
+                        ),
+                        Some(framed),
                     )
                 }
                 ColliderBone::UpperLeftArm | ColliderBone::UpperRightArm => {
@@ -518,17 +585,30 @@ pub(crate) fn spawn_colliders(
                         - Vec3::Y * character_arm_world.dot(Vec3::Y))
                     .try_normalize()
                     .unwrap_or(character_arm_world);
-                    framed_limb_joint_for(
-                        collider,
-                        anchor,
-                        character_parent_seated,
-                        part_world.rotation,
-                        character_outward_world,
-                        character_world.rotation * Vec3::Y,
+                    let plane_world = character_world.rotation * Vec3::Y;
+                    let framed = FramedAxes {
+                        center_local: part_world.rotation.inverse() * character_outward_world,
+                        plane_local: character_parent_seated.inverse() * plane_world,
+                    };
+                    (
+                        framed_limb_joint_for(
+                            collider,
+                            anchor,
+                            character_parent_seated,
+                            part_world.rotation,
+                            character_outward_world,
+                            plane_world,
+                        ),
+                        Some(framed),
                     )
                 }
-                _ => ragdoll_joint_for(collider, anchor),
+                _ => (ragdoll_joint_for(collider, anchor), None),
             };
+            if let Some(framed) = framed {
+                geometry.framed.insert(collider, framed);
+            }
+            geometry.offsets.insert(collider, offset);
+            geometry.shapes.insert(collider, shape);
             parts.push(bevy_jolt::RagdollPart {
                 shape,
                 part_position: part_world.translation,
@@ -537,6 +617,7 @@ pub(crate) fn spawn_colliders(
                 joint,
             });
         }
+        let spec_bones = SpecBones(part_order.clone());
         let spec_id = commands
             .spawn((
                 Name::new("RagdollSpec"),
@@ -548,28 +629,31 @@ pub(crate) fn spawn_colliders(
                 },
                 ColliderForCharacter(character_entity),
                 SpecOwner(character_entity),
+                spec_bones,
             ))
             .id();
         commands.entity(container_entity).add_child(spec_id);
-        colliders.ragdoll_entity = Some(spec_id);
-        colliders.part_order = part_order;
-        commands
-            .entity(character_entity)
-            .insert(PendingOffsets { offsets });
+        colliders.ragdoll_entities.push(spec_id);
+        colliders.geometry = geometry;
+        // Apply the character's current state to the freshly baked bodies
+        // once their handles land (covers a state set before the spec existed).
+        commands.entity(character_entity).insert(PendingRagdollApply);
         commands.entity(character_entity).remove::<NeedsColliders>();
         spawned_character_count += 1;
     }
 }
 
-/// Flips ragdoll motion without respawning: `Full` simulates (dynamic),
-/// anything else rides the bones (kinematic hitboxes).
+/// Applies [`CharacterRagdoll`] to the bodies: `Full` simulates every part,
+/// `Partial` simulates only its bones, `None` rides the bones as kinematic
+/// hitboxes. Bodies are flipped one at a time because one character may own
+/// several specs after a [`Dismember`].
 ///
 /// A flip is asked for once but cannot always be answered immediately: the
-/// spec entity and its `JoltRagdollHandle` are both written through `Commands`
-/// (the spawn in `spawn_colliders`, the handle in the `bake_jolt_ragdoll`
-/// observer), so neither is visible until the next flush. The query therefore
-/// also matches characters carrying [`PendingRagdollApply`], which the drop
-/// paths insert, so the flip survives until the bake lands.
+/// spec entities and their `JoltRagdollHandle`s are written through
+/// `Commands`, so neither is visible until the next flush, and the baked parts
+/// are tagged a frame after that. The query therefore also matches characters
+/// carrying [`PendingRagdollApply`] so the flip survives until every spec is
+/// ready.
 pub(crate) fn set_ragdoll_state(
     characters: Query<
         (
@@ -582,51 +666,85 @@ pub(crate) fn set_ragdoll_state(
     >,
     handles: Query<&bevy_jolt::JoltRagdollHandle>,
     ragdoll_parts: Query<&bevy_jolt::JoltRagdollParts>,
+    parts: Query<(&ColliderBone, &Transform)>,
     mut commands: Commands,
     mut physics_world: ResMut<bevy_jolt::JoltPhysicsWorld>,
 ) {
     for (character_entity, ragdoll, colliders, collision_layers) in characters.iter() {
-        let Some(spec_entity) = colliders.ragdoll_entity else {
+        if colliders.ragdoll_entities.is_empty() {
             commands
                 .entity(character_entity)
                 .insert(PendingRagdollApply);
-            continue; // Transient: spec still baking, retry once it lands.
-        };
-        let Ok(handle) = handles.get(spec_entity) else {
-            commands
-                .entity(character_entity)
-                .insert(PendingRagdollApply);
-            continue; // Transient: bake observer hasn't run yet.
-        };
+            continue; // Transient: colliders still spawning.
+        }
         let follow_team = collision_layers.map_or(0, |layers| layers.membership);
         let simulated_team = collision_layers
             .and_then(|layers| layers.simulated_membership)
             .unwrap_or(follow_team);
+        let mut ready = true;
         let world = &mut *physics_world;
-        match ragdoll {
-            CharacterRagdoll::Full => {
-                // Simulate: drop targets so nothing drives the bodies, and
-                // join the simulated team so bodies meet the world.
-                if let Ok(baked) = ragdoll_parts.get(spec_entity) {
-                    for &part_entity in &baked.part_entities {
-                        commands
-                            .entity(part_entity)
-                            .remove::<bevy_jolt::JoltKinematicTarget>();
-                    }
+        for &spec_entity in &colliders.ragdoll_entities {
+            let Ok(handle) = handles.get(spec_entity) else {
+                ready = false;
+                continue; // Transient: bake observer hasn't run yet.
+            };
+            let Ok(baked) = ragdoll_parts.get(spec_entity) else {
+                ready = false;
+                continue; // Transient: spec not baked yet.
+            };
+            let mut spec_simulates = false;
+            for (part_index, &part_entity) in baked.part_entities.iter().enumerate() {
+                let Ok((&bone, part_transform)) = parts.get(part_entity) else {
+                    ready = false;
+                    continue; // Transient: parts not tagged yet.
+                };
+                let dynamic = ragdoll.is_dynamic(bone);
+                spec_simulates |= dynamic;
+                let Some(&body_id) = baked.body_ids.get(part_index) else {
+                    ready = false;
+                    continue;
+                };
+                world.set_body_motion(
+                    body_id,
+                    if dynamic {
+                        bevy_jolt::JoltMotion::Dynamic
+                    } else {
+                        bevy_jolt::JoltMotion::Kinematic
+                    },
+                );
+                if dynamic {
+                    // A dynamic body ignores a target, and a stale one would
+                    // keep teleporting it back toward the bone.
+                    commands
+                        .entity(part_entity)
+                        .remove::<bevy_jolt::JoltKinematicTarget>();
+                } else {
+                    commands.entity(part_entity).insert(
+                        bevy_jolt::JoltKinematicTarget {
+                            target_position: part_transform.translation,
+                            target_rotation: part_transform.rotation,
+                        },
+                    );
                 }
-                world.ragdoll_set_layer(handle.id(), simulated_team);
-                world.ragdoll_set_motion(handle.id(), bevy_jolt::JoltMotion::Dynamic);
             }
-            // Kinematic follow (hitbox mode): bodies ride the bones on the
-            // quiet follow team.
-            _ => {
-                world.ragdoll_set_layer(handle.id(), follow_team);
-                world.ragdoll_set_motion(handle.id(), bevy_jolt::JoltMotion::Kinematic);
-            }
+            world.ragdoll_set_layer(
+                handle.id(),
+                if spec_simulates {
+                    simulated_team
+                } else {
+                    follow_team
+                },
+            );
+        }
+        if !ready {
+            commands
+                .entity(character_entity)
+                .insert(PendingRagdollApply);
+            continue; // Transient: retry once the bake and tags land.
         }
         // Drop the pending marker before the trigger so a character that
-        // matched this frame via `Changed` while still carrying a stale
-        // marker cannot have `RagdollStateChanged` fire twice.
+        // matched this frame via `Changed` cannot have `RagdollStateChanged`
+        // fire twice.
         commands
             .entity(character_entity)
             .remove::<PendingRagdollApply>();
@@ -656,7 +774,10 @@ pub(crate) fn sync_colliders(
         if matches!(ragdoll, CharacterRagdoll::Full) {
             continue;
         }
-        for &part_entity in colliders.collider_entities.values() {
+        for (&bone_type, &part_entity) in colliders.collider_entities.iter() {
+            if ragdoll.is_dynamic(bone_type) {
+                continue;
+            }
             let Ok((mut part_transform, mut target, offset, bone_link, _)) =
                 parts.get_mut(part_entity)
             else {
@@ -693,7 +814,10 @@ pub(crate) fn ensure_kinematic_targets(
         if matches!(ragdoll, CharacterRagdoll::Full) {
             continue;
         }
-        for &part_entity in colliders.collider_entities.values() {
+        for (&bone_type, &part_entity) in colliders.collider_entities.iter() {
+            if ragdoll.is_dynamic(bone_type) {
+                continue;
+            }
             if let Ok((_, part_transform)) = tagged.get(part_entity) {
                 commands
                     .entity(part_entity)
@@ -706,27 +830,224 @@ pub(crate) fn ensure_kinematic_targets(
     }
 }
 
+/// Ask for the listed collider bones to be cut away from the rest of the
+/// character's ragdoll.
+///
+/// Every parent-child boundary that crosses the named set becomes a cut. The
+/// character's specs are torn down and respawned one per connected group,
+/// seated from the current joint pose; a group whose root collider's parent is
+/// outside it gets no parent joint. The mesh, its `SkinnedMesh` and the joint
+/// entities are untouched, so a severed piece stays skinned to the same
+/// skeleton.
+///
+/// A character in [`CharacterRagdoll::None`] is promoted to
+/// [`CharacterRagdoll::Partial`] over the severed bones, so the pieces
+/// simulate while the rest stays kinematic. `Full` and `Partial` keep their
+/// state; a `Partial` list gains the severed bones so they do not stay limp.
+#[derive(Event, Debug, Clone)]
+pub struct Dismember {
+    pub character: Entity,
+    pub bones: Vec<ColliderBone>,
+}
+
+pub(crate) fn on_dismember(
+    trigger: On<Dismember>,
+    mut commands: Commands,
+    mut characters: Query<(
+        &mut CharacterRagdoll,
+        &mut CharacterColliders,
+        Option<&RagdollCollisionLayers>,
+    )>,
+    bone_transforms: Query<&GlobalTransform>,
+    container: Option<Res<CharacterPhysicsContainer>>,
+) {
+    let Dismember { character, bones } = trigger.event();
+    if bones.is_empty() {
+        return;
+    }
+    let Ok((mut ragdoll, mut colliders, layers)) = characters.get_mut(*character) else {
+        return; // The event names something that is not a collided character.
+    };
+    if colliders.geometry.offsets.len() != COLLIDERS.len() {
+        return; // Colliders have not spawned yet; there is nothing to cut.
+    }
+    let container_entity = match container {
+        Some(container) => container.0,
+        None => {
+            let entity = commands
+                .spawn((Name::new("CharacterPhysics"), Transform::IDENTITY))
+                .id();
+            commands.insert_resource(CharacterPhysicsContainer(entity));
+            entity
+        }
+    };
+
+    let severed: HashSet<ColliderBone> = bones.iter().copied().collect();
+    let groups = connected_collider_groups(&severed);
+    let grouped_parts: Vec<(Vec<ColliderBone>, Vec<bevy_jolt::RagdollPart>)> = groups
+        .into_iter()
+        .map(|group| {
+            let parts =
+                build_group_parts(&group, &colliders.geometry, &colliders.bone_entities, &bone_transforms);
+            (group, parts)
+        })
+        .collect();
+
+    // Jolt cannot remove a part or a joint from a baked ragdoll, so the whole
+    // set is rebuilt; the bodies come back at the pose on screen.
+    for spec_entity in colliders.ragdoll_entities.drain(..) {
+        commands.entity(spec_entity).despawn();
+    }
+    colliders.collider_entities.clear();
+    let object_layer = layers.map_or(0, |layers| layers.membership);
+    for (group, parts) in grouped_parts {
+        let spec_entity = commands
+            .spawn((
+                Name::new("RagdollSpec"),
+                JoltRagdoll {
+                    parts,
+                    object_layer,
+                    density_kg_per_m3: 1000.0,
+                    motion: bevy_jolt::JoltMotion::Kinematic,
+                },
+                ColliderForCharacter(*character),
+                SpecOwner(*character),
+                SpecBones(group),
+            ))
+            .id();
+        commands.entity(container_entity).add_child(spec_entity);
+        colliders.ragdoll_entities.push(spec_entity);
+    }
+
+    let next_state = match &*ragdoll {
+        CharacterRagdoll::None => CharacterRagdoll::Partial(bones.clone()),
+        CharacterRagdoll::Partial(existing) => {
+            let mut dynamic = existing.clone();
+            for bone in bones {
+                if !dynamic.contains(bone) {
+                    dynamic.push(*bone);
+                }
+            }
+            CharacterRagdoll::Partial(dynamic)
+        }
+        CharacterRagdoll::Full => CharacterRagdoll::Full,
+    };
+    *ragdoll = next_state;
+    commands.entity(*character).insert(PendingRagdollApply);
+}
+
+/// Splits the collider tree at the edges that cross the severed set. `COLLIDERS`
+/// is parents-first, so a bone whose parent is on its side joins that parent's
+/// group and every other bone starts one.
+fn connected_collider_groups(severed: &HashSet<ColliderBone>) -> Vec<Vec<ColliderBone>> {
+    let mut groups: Vec<Vec<ColliderBone>> = Vec::new();
+    let mut group_of: HashMap<ColliderBone, usize> = HashMap::default();
+    for &bone in &COLLIDERS {
+        let same_side_parent = get_collider_parent(bone)
+            .filter(|parent| severed.contains(parent) == severed.contains(&bone))
+            .and_then(|parent| group_of.get(&parent).copied());
+        match same_side_parent {
+            Some(group_index) => {
+                groups[group_index].push(bone);
+                group_of.insert(bone, group_index);
+            }
+            None => {
+                group_of.insert(bone, groups.len());
+                groups.push(vec![bone]);
+            }
+        }
+    }
+    groups
+}
+
+/// Builds one spec's parts from the current joint pose, reading the shape and
+/// offset stored at collider spawn so no shape bake runs again.
+fn build_group_parts(
+    group: &[ColliderBone],
+    geometry: &ColliderGeometry,
+    bone_entities: &HashMap<ColliderBone, Entity>,
+    bone_transforms: &Query<&GlobalTransform>,
+) -> Vec<bevy_jolt::RagdollPart> {
+    let mut parts: Vec<bevy_jolt::RagdollPart> = Vec::with_capacity(group.len());
+    let mut index_of: HashMap<ColliderBone, usize> = HashMap::default();
+    for &bone in group {
+        let Some(&offset) = geometry.offsets.get(&bone) else {
+            panic!("{bone:?} has no stored collider offset: its colliders never spawned");
+        };
+        let Some(&shape) = geometry.shapes.get(&bone) else {
+            panic!("{bone:?} has no stored collider shape: its colliders never spawned");
+        };
+        let Some(&bone_entity) = bone_entities.get(&bone) else {
+            continue; // This character's skeleton lacks the collider's joint.
+        };
+        let Ok(bone_to_world) = bone_transforms.get(bone_entity) else {
+            continue; // Skeleton torn down before the rebuild ran.
+        };
+        let part_world = Transform::from(*bone_to_world) * offset.collider_to_bone;
+        let parent_part =
+            get_collider_parent(bone).and_then(|parent| index_of.get(&parent).copied());
+        let anchor = geometry
+            .anchors
+            .get(&bone)
+            .and_then(|anchor_entity| bone_transforms.get(*anchor_entity).ok())
+            .map(|anchor_to_world| anchor_to_world.translation())
+            .unwrap_or(part_world.translation);
+        let parent_rotation = parent_part
+            .map(|parent_index| parts[parent_index].part_rotation)
+            .unwrap_or(part_world.rotation);
+        let joint = if parent_part.is_some() {
+            match geometry.framed.get(&bone) {
+                Some(frame) => framed_limb_joint_for(
+                    bone,
+                    anchor,
+                    parent_rotation,
+                    part_world.rotation,
+                    part_world.rotation * frame.center_local,
+                    parent_rotation * frame.plane_local,
+                ),
+                None => ragdoll_joint_for(bone, anchor),
+            }
+        } else {
+            ragdoll_joint_for(bone, part_world.translation)
+        };
+        index_of.insert(bone, parts.len());
+        parts.push(bevy_jolt::RagdollPart {
+            shape,
+            part_position: part_world.translation,
+            part_rotation: part_world.rotation,
+            parent_part,
+            joint,
+        });
+    }
+    parts
+}
+
 /// Tags baked ragdoll parts with their collider mapping once `bevy_jolt`
-/// expands the spec: `ColliderBone` + the measured `ColliderOffset` +
-/// `BoneForCollider`, so [`sync_bones_to_ragdoll`] reads them like any
-/// other collider.
+/// expands a spec: `ColliderBone` + the stored `ColliderOffset` +
+/// `BoneForCollider`, and files every part into the owner's map. Works per
+/// spec so a character can own several after a [`Dismember`].
 pub(crate) fn tag_ragdoll_parts(
     mut commands: Commands,
-    specs: Query<(Entity, &SpecOwner, &JoltRagdollParts)>,
-    mut characters: Query<(&mut CharacterColliders, Option<&PendingOffsets>)>,
+    specs: Query<
+        (
+            Entity,
+            &SpecOwner,
+            &SpecBones,
+            &JoltRagdollParts,
+        ),
+        Without<SpecTagged>,
+    >,
+    mut characters: Query<&mut CharacterColliders>,
 ) {
-    for (_spec_entity, owner, baked) in specs.iter() {
-        let Ok((mut colliders, pending)) = characters.get_mut(owner.0) else {
+    for (spec_entity, owner, bones, baked) in specs.iter() {
+        let Ok(mut colliders) = characters.get_mut(owner.0) else {
             continue; // Transient: character torn down before bake flushed.
         };
-        let Some(pending) = pending else {
-            continue; // Already tagged (or spec from elsewhere), skip.
-        };
         for (part_index, part_entity) in baked.part_entities.iter().enumerate() {
-            let (Some(&bone), Some(&offset)) = (
-                colliders.part_order.get(part_index),
-                pending.offsets.get(part_index),
-            ) else {
+            let Some(&bone) = bones.0.get(part_index) else {
+                continue;
+            };
+            let Some(&offset) = colliders.geometry.offsets.get(&bone) else {
                 continue;
             };
             commands
@@ -739,7 +1060,7 @@ pub(crate) fn tag_ragdoll_parts(
             }
             colliders.collider_entities.insert(bone, *part_entity);
         }
-        commands.entity(owner.0).remove::<PendingOffsets>();
+        commands.entity(spec_entity).insert(SpecTagged);
     }
 }
 
@@ -994,14 +1315,13 @@ fn teardown_character_physics(
     if characters.get(character_entity).is_err() {
         return; // Transient: teardown raced character despawn.
     }
-    let Ok(mut character_colliders) = colliders.get_mut(character_entity) else {
-        return;
-    };
-    if let Some(ragdoll_entity) = character_colliders.ragdoll_entity.take() {
-        commands.entity(ragdoll_entity).despawn();
+    if let Ok(mut character_colliders) = colliders.get_mut(character_entity) {
+        for ragdoll_entity in character_colliders.ragdoll_entities.drain(..) {
+            commands.entity(ragdoll_entity).despawn();
+        }
+        character_colliders.collider_entities.clear();
+        character_colliders.geometry = ColliderGeometry::default();
     }
-    character_colliders.collider_entities.clear();
-    character_colliders.part_order.clear();
     commands
         .entity(character_entity)
         .remove::<CharacterColliders>()
