@@ -9,6 +9,8 @@
 //! mass stabilization, priorities, no-collide, body creation, pose sync —
 //! lives in `bevy_jolt`.
 
+use bevy::mesh::VertexAttributeValues;
+use bevy::mesh::skinning::SkinnedMesh;
 use bevy::platform::collections::{HashMap, HashSet};
 
 use crate::loaders::{CharacterShape, CharacterTemplate};
@@ -22,7 +24,7 @@ use super::{
     LEFT_HAND_VERTICES, LOWER_LEFT_ARM_VERTICES, LOWER_LEFT_LEG_VERTICES, LOWER_RIGHT_ARM_VERTICES,
     LOWER_RIGHT_LEG_VERTICES, PELVIS_VERTICES, RIGHT_FOOT_VERTICES, RIGHT_HAND_VERTICES,
     TORSO_VERTICES, UPPER_LEFT_ARM_VERTICES, UPPER_LEFT_LEG_VERTICES, UPPER_RIGHT_ARM_VERTICES,
-    UPPER_RIGHT_LEG_VERTICES, collider_index, get_collider_parent,
+    UPPER_RIGHT_LEG_VERTICES, PartForCollider, collider_index, get_collider_parent,
 };
 use crate::{
     NAME_INTERNER,
@@ -833,12 +835,17 @@ pub(crate) fn ensure_kinematic_targets(
 /// Ask for the listed collider bones to be cut away from the rest of the
 /// character's ragdoll.
 ///
-/// Every parent-child boundary that crosses the named set becomes a cut. The
-/// character's specs are torn down and respawned one per connected group,
-/// seated from the current joint pose; a group whose root collider's parent is
-/// outside it gets no parent joint. The mesh, its `SkinnedMesh` and the joint
-/// entities are untouched, so a severed piece stays skinned to the same
-/// skeleton.
+/// The character's current groups are split at every parent-child boundary
+/// that crosses the named set, then the specs are torn down and respawned one
+/// per connected group, seated from the current joint pose; a group whose root
+/// collider's parent is outside it gets no parent joint. Cuts accumulate: a
+/// second call splits the group holding the new bones without reconnecting the
+/// groups an earlier call made.
+///
+/// Every mesh part carrying [`PartForCollider`] has its vertex weights moved
+/// onto its own group's bones, so a piece follows its group and leaves nothing
+/// behind on the cut face. The mesh is replaced with a corrected copy and the
+/// `SkinnedMesh` and joint entities stay: the piece keeps the same skeleton.
 ///
 /// A character in [`CharacterRagdoll::None`] is promoted to
 /// [`CharacterRagdoll::Partial`] over the severed bones, so the pieces
@@ -859,6 +866,10 @@ pub(crate) fn on_dismember(
         Option<&RagdollCollisionLayers>,
     )>,
     bone_transforms: Query<&GlobalTransform>,
+    spec_bones: Query<&SpecBones>,
+    parents: Query<&ChildOf>,
+    parts: Query<(Entity, &PartForCollider, Option<&SkinnedMesh>, Option<&Mesh3d>)>,
+    mut meshes: ResMut<Assets<Mesh>>,
     container: Option<Res<CharacterPhysicsContainer>>,
 ) {
     let Dismember { character, bones } = trigger.event();
@@ -883,12 +894,42 @@ pub(crate) fn on_dismember(
     };
 
     let severed: HashSet<ColliderBone> = bones.iter().copied().collect();
-    let groups = connected_collider_groups(&severed);
+    let mut current: Vec<Vec<ColliderBone>> = colliders
+        .ragdoll_entities
+        .iter()
+        .filter_map(|&spec_entity| {
+            spec_bones
+                .get(spec_entity)
+                .ok()
+                .map(|spec| spec.0.clone())
+        })
+        .collect();
+    if current.is_empty() {
+        current.push(COLLIDERS.to_vec());
+    }
+    let groups = split_current_groups(&current, &severed);
+    if groups == current {
+        return; // These bones are already on their own side of a cut.
+    }
+    reweight_parts(
+        *character,
+        &groups,
+        &colliders,
+        &parents,
+        &parts,
+        &mut meshes,
+        &mut commands,
+    );
+
     let grouped_parts: Vec<(Vec<ColliderBone>, Vec<bevy_jolt::RagdollPart>)> = groups
         .into_iter()
         .map(|group| {
-            let parts =
-                build_group_parts(&group, &colliders.geometry, &colliders.bone_entities, &bone_transforms);
+            let parts = build_group_parts(
+                &group,
+                &colliders.geometry,
+                &colliders.bone_entities,
+                &bone_transforms,
+            );
             (group, parts)
         })
         .collect();
@@ -936,28 +977,190 @@ pub(crate) fn on_dismember(
     commands.entity(*character).insert(PendingRagdollApply);
 }
 
-/// Splits the collider tree at the edges that cross the severed set. `COLLIDERS`
-/// is parents-first, so a bone whose parent is on its side joins that parent's
-/// group and every other bone starts one.
-fn connected_collider_groups(severed: &HashSet<ColliderBone>) -> Vec<Vec<ColliderBone>> {
-    let mut groups: Vec<Vec<ColliderBone>> = Vec::new();
-    let mut group_of: HashMap<ColliderBone, usize> = HashMap::default();
-    for &bone in &COLLIDERS {
-        let same_side_parent = get_collider_parent(bone)
-            .filter(|parent| severed.contains(parent) == severed.contains(&bone))
-            .and_then(|parent| group_of.get(&parent).copied());
-        match same_side_parent {
-            Some(group_index) => {
-                groups[group_index].push(bone);
-                group_of.insert(bone, group_index);
+/// Splits only the groups that contain a severed bone. `COLLIDERS` is
+/// parents-first, so a bone whose parent stays on its side joins that parent's
+/// piece and every other bone starts one. A group without a severed bone passes
+/// through unchanged, which keeps earlier cuts separate.
+fn split_current_groups(
+    current: &[Vec<ColliderBone>],
+    severed: &HashSet<ColliderBone>,
+) -> Vec<Vec<ColliderBone>> {
+    let mut result: Vec<Vec<ColliderBone>> = Vec::new();
+    for group in current {
+        if !group.iter().any(|bone| severed.contains(bone)) {
+            result.push(group.clone());
+            continue;
+        }
+        let members: HashSet<ColliderBone> = group.iter().copied().collect();
+        let mut pieces: Vec<Vec<ColliderBone>> = Vec::new();
+        let mut piece_of: HashMap<ColliderBone, usize> = HashMap::default();
+        for &bone in &COLLIDERS {
+            if !members.contains(&bone) {
+                continue;
             }
-            None => {
-                group_of.insert(bone, groups.len());
-                groups.push(vec![bone]);
+            let same_side_parent = get_collider_parent(bone)
+                .filter(|parent| {
+                    members.contains(parent)
+                        && severed.contains(parent) == severed.contains(&bone)
+                })
+                .and_then(|parent| piece_of.get(&parent).copied());
+            match same_side_parent {
+                Some(piece) => {
+                    pieces[piece].push(bone);
+                    piece_of.insert(bone, piece);
+                }
+                None => {
+                    piece_of.insert(bone, pieces.len());
+                    pieces.push(vec![bone]);
+                }
             }
         }
+        result.extend(pieces);
     }
-    groups
+    result
+}
+
+/// Moves every vertex weight that sits on a bone of another group onto the
+/// part's own collider bone, so a part follows its group and the two sides of a
+/// cut do not drag each other's vertices. A corrected mesh is added only for a
+/// part that actually crosses a group boundary; the original stays for
+/// everything else and the `SkinnedMesh` is reused.
+fn reweight_parts(
+    character: Entity,
+    groups: &[Vec<ColliderBone>],
+    colliders: &CharacterColliders,
+    parents: &Query<&ChildOf>,
+    parts: &Query<(Entity, &PartForCollider, Option<&SkinnedMesh>, Option<&Mesh3d>)>,
+    meshes: &mut Assets<Mesh>,
+    commands: &mut Commands,
+) {
+    let mut collider_of_entity: HashMap<Entity, ColliderBone> = HashMap::default();
+    for (&bone, &entity) in &colliders.bone_entities {
+        collider_of_entity.insert(entity, bone);
+    }
+    let mut group_of_collider: HashMap<ColliderBone, usize> = HashMap::default();
+    for (group_index, group) in groups.iter().enumerate() {
+        for &bone in group {
+            group_of_collider.insert(bone, group_index);
+        }
+    }
+    // The group a joint belongs to is the one of its nearest collider ancestor;
+    // the root collider is "root", so every skeleton bone resolves.
+    let group_of_joint = |joint: Entity| -> Option<usize> {
+        let mut current = joint;
+        loop {
+            if let Some(&collider) = collider_of_entity.get(&current) {
+                return group_of_collider.get(&collider).copied();
+            }
+            match parents.get(current) {
+                Ok(parent) => current = parent.parent(),
+                Err(_) => return None,
+            }
+        }
+    };
+
+    for (part_entity, part_bone, skinned, mesh3d) in parts.iter() {
+        if !parents
+            .iter_ancestors::<ChildOf>(part_entity)
+            .any(|ancestor| ancestor == character)
+        {
+            continue; // Another character's part.
+        }
+        let (Some(skinned), Some(mesh3d)) = (skinned, mesh3d) else {
+            continue; // Transient: skinning or the mesh has not landed.
+        };
+        let Some(&part_group) = group_of_collider.get(&part_bone.0) else {
+            continue;
+        };
+        let Some(&part_bone_entity) = colliders.bone_entities.get(&part_bone.0) else {
+            continue;
+        };
+        let Some(part_bone_index) =
+            skinned.joints.iter().position(|&joint| joint == part_bone_entity)
+        else {
+            continue;
+        };
+        let joint_groups: Vec<Option<usize>> = skinned
+            .joints
+            .iter()
+            .map(|&joint| group_of_joint(joint))
+            .collect();
+        let Some(source) = meshes.get(&mesh3d.0) else {
+            continue; // Transient: mesh still loading.
+        };
+        let (
+            Some(VertexAttributeValues::Uint16x4(indices)),
+            Some(VertexAttributeValues::Float32x4(weights)),
+        ) = (
+            source.attribute(Mesh::ATTRIBUTE_JOINT_INDEX),
+            source.attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT),
+        )
+        else {
+            continue; // Not a skinned mesh.
+        };
+        let mut new_indices = indices.clone();
+        let mut new_weights = weights.clone();
+        let mut changed = false;
+        for vertex in 0..new_indices.len() {
+            let mut slots: [(u16, f32); 4] = [
+                (new_indices[vertex][0], new_weights[vertex][0]),
+                (new_indices[vertex][1], new_weights[vertex][1]),
+                (new_indices[vertex][2], new_weights[vertex][2]),
+                (new_indices[vertex][3], new_weights[vertex][3]),
+            ];
+            let mut moved = 0.0;
+            for slot in &mut slots {
+                if slot.1 <= 0.0 {
+                    continue;
+                }
+                let in_group = joint_groups
+                    .get(slot.0 as usize)
+                    .copied()
+                    .flatten()
+                    == Some(part_group);
+                if !in_group {
+                    moved += slot.1;
+                    slot.1 = 0.0;
+                }
+            }
+            if moved <= 0.0 {
+                continue;
+            }
+            changed = true;
+            match slots
+                .iter()
+                .position(|&(joint, _)| joint as usize == part_bone_index)
+            {
+                Some(slot) => slots[slot].1 += moved,
+                None => {
+                    let slot = (0..slots.len())
+                        .min_by(|&a, &b| slots[a].1.total_cmp(&slots[b].1))
+                        .expect("four influence slots");
+                    slots[slot] = (part_bone_index as u16, moved);
+                }
+            }
+            let total: f32 = slots.iter().map(|&(_, weight)| weight).sum();
+            if total > 0.0 {
+                for slot in &mut slots {
+                    slot.1 /= total;
+                }
+            }
+            new_indices[vertex] = [slots[0].0, slots[1].0, slots[2].0, slots[3].0];
+            new_weights[vertex] = [slots[0].1, slots[1].1, slots[2].1, slots[3].1];
+        }
+        if changed {
+            let mut edited = source.clone();
+            edited.insert_attribute(
+                Mesh::ATTRIBUTE_JOINT_INDEX,
+                VertexAttributeValues::Uint16x4(new_indices),
+            );
+            edited.insert_attribute(
+                Mesh::ATTRIBUTE_JOINT_WEIGHT,
+                VertexAttributeValues::Float32x4(new_weights),
+            );
+            commands.entity(part_entity).insert(Mesh3d(meshes.add(edited)));
+        }
+    }
 }
 
 /// Builds one spec's parts from the current joint pose, reading the shape and

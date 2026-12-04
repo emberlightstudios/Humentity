@@ -115,6 +115,17 @@ pub const fn get_collider_parent(bone: ColliderBone) -> Option<ColliderBone> {
         ColliderBone::RightFoot => Some(ColliderBone::LowerRightLeg),
     }
 }
+
+/// Which collider bone a mesh part belongs to.
+///
+/// Attach it to a `CharacterPart` entity. A Jolt [`Dismember`] moves every
+/// vertex weight that sits on a bone of another group onto this part's bone,
+/// so the piece follows its own ragdoll group and leaves no vertices behind on
+/// the cut face. The mesh, its `SkinnedMesh` and the joint entities stay; only
+/// the weight distribution is corrected at the cut.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PartForCollider(pub ColliderBone);
+
 /// SystemSet for ragdoll joint (re)spawn (`avian::set_ragdoll_state` or the
 /// `jolt` equivalent).
 ///

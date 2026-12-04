@@ -37,8 +37,8 @@ pub mod prelude {
         ColliderOffset, Dismember, RagdollCollisionLayers, RagdollStateChanged,
     };
     pub use crate::physics::{
-        COLLIDERS, ColliderBone, HumentityRagdollSystemSet, RagdollDamping, RagdollDensity,
-        RagdollMobility, get_collider_parent,
+        COLLIDERS, ColliderBone, HumentityRagdollSystemSet, PartForCollider, RagdollDamping,
+        RagdollDensity, RagdollMobility, get_collider_parent,
     };
     pub use crate::{
         HumentityAssetsReady, HumentityPlugin, NAME_INTERNER,
