@@ -6,6 +6,9 @@
 use bevy::prelude::*;
 
 pub const HEAD_VERTICES: [usize; 2] = [5063, 5389];
+/// Throat and nape on the base mesh at neck height; the midpoint is the neck
+/// column's centre, so a sphere on them fills the gap between chest and head.
+pub const NECK_VERTICES: [usize; 2] = [693, 18889];
 pub const TORSO_VERTICES: [usize; 4] = [1553, 3753, 4097, 4049];
 pub const PELVIS_VERTICES: [usize; 4] = [4174, 4243, 4353, 4170];
 pub const UPPER_RIGHT_LEG_VERTICES: [usize; 4] = [4407, 4268, 4567, 4565];
@@ -24,6 +27,7 @@ pub const LEFT_FOOT_VERTICES: [usize; 6] = [12848, 13301, 11590, 12442, 12811, 1
 #[derive(Component, Hash, Copy, Clone, Eq, PartialEq, Debug)]
 pub enum ColliderBone {
     Head,
+    Neck,
     Chest,
     Pelvis,
     UpperRightArm,
@@ -40,7 +44,7 @@ pub enum ColliderBone {
     RightFoot,
 }
 
-pub const COLLIDERS: [ColliderBone; 15] = [
+pub const COLLIDERS: [ColliderBone; 16] = [
     ColliderBone::Pelvis,
     ColliderBone::Chest,
     ColliderBone::UpperLeftLeg,
@@ -55,6 +59,7 @@ pub const COLLIDERS: [ColliderBone; 15] = [
     ColliderBone::LowerRightArm,
     ColliderBone::LeftHand,
     ColliderBone::RightHand,
+    ColliderBone::Neck,
     ColliderBone::Head,
 ];
 
@@ -74,11 +79,12 @@ pub const fn collider_index(bone: ColliderBone) -> usize {
         ColliderBone::LowerRightArm => 11,
         ColliderBone::LeftHand => 12,
         ColliderBone::RightHand => 13,
-        ColliderBone::Head => 14,
+        ColliderBone::Neck => 14,
+        ColliderBone::Head => 15,
     }
 }
 
-pub(crate) const DEFAULT_RIG_COLLIDER_BONE_NAMES: [&str; 15] = [
+pub(crate) const DEFAULT_RIG_COLLIDER_BONE_NAMES: [&str; 16] = [
     "root",
     "spine03",
     "upperleg01.L",
@@ -93,12 +99,14 @@ pub(crate) const DEFAULT_RIG_COLLIDER_BONE_NAMES: [&str; 15] = [
     "lowerarm01.R",
     "wrist.L",
     "wrist.R",
+    "neck01",
     "head",
 ];
 
 pub const fn get_collider_parent(bone: ColliderBone) -> Option<ColliderBone> {
     match bone {
-        ColliderBone::Head => Some(ColliderBone::Chest),
+        ColliderBone::Head => Some(ColliderBone::Neck),
+        ColliderBone::Neck => Some(ColliderBone::Chest),
         ColliderBone::Chest => Some(ColliderBone::Pelvis),
         ColliderBone::Pelvis => None,
         ColliderBone::UpperRightArm => Some(ColliderBone::Chest),

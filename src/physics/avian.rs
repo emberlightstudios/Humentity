@@ -688,7 +688,7 @@ pub(crate) fn sync_bones_to_ragdoll(
         // parent (when itself collider-tracked) is already cached. A linear
         // reverse lookup maps the skeletal parent entity back to its collider
         // slot; untracked parents fall back to `GlobalTransform` as before.
-        let mut applied_joint_world: [Option<Transform>; 15] = [None; 15];
+        let mut applied_joint_world: [Option<Transform>; COLLIDERS.len()] = [None; COLLIDERS.len()];
         for &bone_type in COLLIDERS.iter() {
             if let Some(bones) = partial_bones
                 && !bones.contains(&bone_type)
@@ -765,6 +765,7 @@ fn get_collider_geometry(
 ) -> (Collider, Transform) {
     match collider {
         ColliderBone::Head => get_head_collider(helpers, scale),
+        ColliderBone::Neck => get_neck_collider(helpers, scale),
         ColliderBone::Chest | ColliderBone::Pelvis => {
             let bone_name = DEFAULT_RIG_COLLIDER_BONE_NAMES[i_collider];
             let inv_bindpose_rot = inv_bindposes[bone_name].rotation;
@@ -789,6 +790,15 @@ fn get_collider_geometry(
 fn get_head_collider(helpers: &[Vec3], scale: f32) -> (Collider, Transform) {
     let center = (helpers[HEAD_VERTICES[0]] + helpers[HEAD_VERTICES[1]]) * 0.5;
     let radius = (helpers[HEAD_VERTICES[0]] - center).length() * scale;
+    (
+        Collider::sphere(radius),
+        Transform::from_translation(center),
+    )
+}
+
+fn get_neck_collider(helpers: &[Vec3], scale: f32) -> (Collider, Transform) {
+    let center = (helpers[NECK_VERTICES[0]] + helpers[NECK_VERTICES[1]]) * 0.5;
+    let radius = (helpers[NECK_VERTICES[0]] - center).length() * scale;
     (
         Collider::sphere(radius),
         Transform::from_translation(center),
@@ -956,6 +966,7 @@ fn spawn_ragdoll_joint(
             ))
             .id(),
         ColliderBone::Head
+        | ColliderBone::Neck
         | ColliderBone::Chest
         | ColliderBone::Pelvis
         | ColliderBone::UpperRightArm
@@ -1140,6 +1151,7 @@ pub(crate) fn update_collision_layers(
 const fn get_spherical_limits(bone: ColliderBone) -> (f32, f32) {
     match bone {
         ColliderBone::Chest | ColliderBone::Pelvis => (0.5, 0.3),
+        ColliderBone::Neck => (0.5, 0.3),
         ColliderBone::Head => (0.5, 0.3),
         ColliderBone::UpperRightArm | ColliderBone::UpperLeftArm => (1.5, 0.5),
         ColliderBone::UpperRightLeg | ColliderBone::UpperLeftLeg => (1.5, 0.3),

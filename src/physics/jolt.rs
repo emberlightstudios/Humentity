@@ -22,9 +22,9 @@ use bevy_jolt::{JoltRagdoll, JoltRagdollParts, RagdollJoint, RagdollShape};
 use super::{
     COLLIDERS, ColliderBone, DEFAULT_RIG_COLLIDER_BONE_NAMES, HEAD_VERTICES, LEFT_FOOT_VERTICES,
     LEFT_HAND_VERTICES, LOWER_LEFT_ARM_VERTICES, LOWER_LEFT_LEG_VERTICES, LOWER_RIGHT_ARM_VERTICES,
-    LOWER_RIGHT_LEG_VERTICES, PELVIS_VERTICES, RIGHT_FOOT_VERTICES, RIGHT_HAND_VERTICES,
-    TORSO_VERTICES, UPPER_LEFT_ARM_VERTICES, UPPER_LEFT_LEG_VERTICES, UPPER_RIGHT_ARM_VERTICES,
-    UPPER_RIGHT_LEG_VERTICES, PartForCollider, collider_index, get_collider_parent,
+    LOWER_RIGHT_LEG_VERTICES, NECK_VERTICES, PELVIS_VERTICES, PartForCollider, RIGHT_FOOT_VERTICES,
+    RIGHT_HAND_VERTICES, TORSO_VERTICES, UPPER_LEFT_ARM_VERTICES, UPPER_LEFT_LEG_VERTICES,
+    UPPER_RIGHT_ARM_VERTICES, UPPER_RIGHT_LEG_VERTICES, collider_index, get_collider_parent,
 };
 use crate::{
     NAME_INTERNER,
@@ -136,7 +136,7 @@ pub(crate) struct ColliderGeometry {
     pub offsets: HashMap<ColliderBone, ColliderOffset>,
     pub shapes: HashMap<ColliderBone, bevy_jolt::RagdollShape>,
     /// The joint bone whose origin anchors this collider's joint (chest at
-    /// `spine03`, head at `neck02`, limbs at their own bone).
+    /// `spine03`, neck at `neck01`, head at `head`, limbs at their own bone).
     pub anchors: HashMap<ColliderBone, Entity>,
     /// Framed axes for shoulders and ankles, in each side's seated frame.
     pub framed: HashMap<ColliderBone, FramedAxes>,
@@ -222,12 +222,14 @@ const fn joint_limit(bone: ColliderBone) -> JointLimit {
             angle_min: -2.4,
             angle_max: 0.0,
         },
-        ColliderBone::Chest | ColliderBone::Pelvis | ColliderBone::Head => JointLimit {
-            swing: 0.5,
-            twist: 0.3,
-            angle_min: 0.0,
-            angle_max: 0.0,
-        },
+        ColliderBone::Chest | ColliderBone::Pelvis | ColliderBone::Neck | ColliderBone::Head => {
+            JointLimit {
+                swing: 0.5,
+                twist: 0.3,
+                angle_min: 0.0,
+                angle_max: 0.0,
+            }
+        }
         ColliderBone::UpperRightArm | ColliderBone::UpperLeftArm => JointLimit {
             swing: 1.5,
             twist: 0.5,
@@ -258,12 +260,16 @@ const fn joint_limit(bone: ColliderBone) -> JointLimit {
 /// Which skeleton bone's origin anchors a collider's joint to its parent.
 /// A bone's origin sits at its start (the joint that moves it), so for limbs
 /// the collider's own bone is the pivot; the chest pivots at `spine03`, the
-/// head at `neck02`, and the pelvis root has no joint. `None` = no joint.
+/// neck at `neck01`, the head at `head`, and the pelvis root has no joint.
+/// `None` = no joint.
 pub(crate) const fn joint_anchor_bone(bone: ColliderBone) -> Option<&'static str> {
     match bone {
         ColliderBone::Pelvis => None,
         ColliderBone::Chest => Some("spine03"),
-        ColliderBone::Head => Some("neck02"),
+        ColliderBone::Neck => Some("neck01"),
+        // The head bone's origin is the skull base the skin already pivots
+        // around; an anchor below it sweeps the whole head through an arc.
+        ColliderBone::Head => Some("head"),
         ColliderBone::UpperRightArm => Some("upperarm01.R"),
         ColliderBone::UpperLeftArm => Some("upperarm01.L"),
         ColliderBone::LowerRightArm => Some("lowerarm01.R"),
@@ -1342,6 +1348,7 @@ fn collider_shape(
 ) -> (RagdollShape, Transform) {
     match collider {
         ColliderBone::Head => head_shape(helpers, scale),
+        ColliderBone::Neck => neck_shape(helpers, scale),
         ColliderBone::Chest | ColliderBone::Pelvis => midsection_shape(helpers, collider, scale),
         ColliderBone::UpperRightArm
         | ColliderBone::UpperLeftArm
@@ -1368,6 +1375,22 @@ fn head_shape(helpers: &[Vec3], scale: f32) -> (RagdollShape, Transform) {
             radius: head_radius,
         },
         Transform::from_translation(head_center),
+    )
+}
+
+/// Throat-to-nape sphere: the two helper verts are the front and back of the
+/// neck column, so their midpoint is the column's centre and half their
+/// separation is its radius. It fills the gap the chest box and head sphere
+/// leave, which is what lets the neck body take half the head's rotation
+/// instead of the skin collapsing across one joint.
+fn neck_shape(helpers: &[Vec3], scale: f32) -> (RagdollShape, Transform) {
+    let neck_center = (helpers[NECK_VERTICES[0]] + helpers[NECK_VERTICES[1]]) * 0.5;
+    let neck_radius = (helpers[NECK_VERTICES[0]] - neck_center).length() * scale;
+    (
+        RagdollShape::Sphere {
+            radius: neck_radius,
+        },
+        Transform::from_translation(neck_center),
     )
 }
 
