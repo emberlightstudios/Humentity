@@ -99,7 +99,9 @@ pub(crate) const DEFAULT_RIG_COLLIDER_BONE_NAMES: [&str; 16] = [
     "lowerarm01.R",
     "wrist.L",
     "wrist.R",
-    "neck01",
+    // The neck's reference verts straddle the neck01/neck02 joint, and
+    // neck02's origin is 4.5 mm from the collider centre; neck01's is 28 mm.
+    "neck02",
     "head",
 ];
 

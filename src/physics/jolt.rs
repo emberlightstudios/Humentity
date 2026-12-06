@@ -136,7 +136,7 @@ pub(crate) struct ColliderGeometry {
     pub offsets: HashMap<ColliderBone, ColliderOffset>,
     pub shapes: HashMap<ColliderBone, bevy_jolt::RagdollShape>,
     /// The joint bone whose origin anchors this collider's joint (chest at
-    /// `spine03`, neck at `neck01`, head at `head`, limbs at their own bone).
+    /// `spine03`, neck at `neck02`, head at `head`, limbs at their own bone).
     pub anchors: HashMap<ColliderBone, Entity>,
     /// Framed axes for shoulders and ankles, in each side's seated frame.
     pub framed: HashMap<ColliderBone, FramedAxes>,
@@ -222,14 +222,20 @@ const fn joint_limit(bone: ColliderBone) -> JointLimit {
             angle_min: -2.4,
             angle_max: 0.0,
         },
-        ColliderBone::Chest | ColliderBone::Pelvis | ColliderBone::Neck | ColliderBone::Head => {
-            JointLimit {
-                swing: 0.5,
-                twist: 0.3,
-                angle_min: 0.0,
-                angle_max: 0.0,
-            }
-        }
+        ColliderBone::Chest | ColliderBone::Pelvis => JointLimit {
+            swing: 0.5,
+            twist: 0.3,
+            angle_min: 0.0,
+            angle_max: 0.0,
+        },
+        // The neck and head split the old single head range, so the skull
+        // still has the same total travel it had before the neck joint.
+        ColliderBone::Neck | ColliderBone::Head => JointLimit {
+            swing: 0.25,
+            twist: 0.15,
+            angle_min: 0.0,
+            angle_max: 0.0,
+        },
         ColliderBone::UpperRightArm | ColliderBone::UpperLeftArm => JointLimit {
             swing: 1.5,
             twist: 0.5,
@@ -260,13 +266,13 @@ const fn joint_limit(bone: ColliderBone) -> JointLimit {
 /// Which skeleton bone's origin anchors a collider's joint to its parent.
 /// A bone's origin sits at its start (the joint that moves it), so for limbs
 /// the collider's own bone is the pivot; the chest pivots at `spine03`, the
-/// neck at `neck01`, the head at `head`, and the pelvis root has no joint.
+/// neck at `neck02`, the head at `head`, and the pelvis root has no joint.
 /// `None` = no joint.
 pub(crate) const fn joint_anchor_bone(bone: ColliderBone) -> Option<&'static str> {
     match bone {
         ColliderBone::Pelvis => None,
         ColliderBone::Chest => Some("spine03"),
-        ColliderBone::Neck => Some("neck01"),
+        ColliderBone::Neck => Some("neck02"),
         // The head bone's origin is the skull base the skin already pivots
         // around; an anchor below it sweeps the whole head through an arc.
         ColliderBone::Head => Some("head"),
@@ -530,8 +536,9 @@ pub(crate) fn spawn_colliders(
             // model-space placement is exact with no bone reads.
             let part_world = character_world * collider_to_model;
             // Anchor at the mapped bone's origin (bind pose): limbs pivot at
-            // their own bone start, chest at spine03, head at neck02. Pelvis
-            // has no joint; its anchor is unused but kept at its center.
+            // their own bone start, chest at spine03, neck at neck02, head at
+            // the head bone. Pelvis has no joint; its anchor is unused but
+            // kept at its center.
             let anchor = joint_anchor_bone(collider)
                 .and_then(|anchor_bone| joint_to_model_map.get(anchor_bone))
                 .map(|anchor_to_model| (character_world * *anchor_to_model).translation)

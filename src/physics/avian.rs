@@ -1151,8 +1151,7 @@ pub(crate) fn update_collision_layers(
 const fn get_spherical_limits(bone: ColliderBone) -> (f32, f32) {
     match bone {
         ColliderBone::Chest | ColliderBone::Pelvis => (0.5, 0.3),
-        ColliderBone::Neck => (0.5, 0.3),
-        ColliderBone::Head => (0.5, 0.3),
+        ColliderBone::Neck | ColliderBone::Head => (0.25, 0.15),
         ColliderBone::UpperRightArm | ColliderBone::UpperLeftArm => (1.5, 0.5),
         ColliderBone::UpperRightLeg | ColliderBone::UpperLeftLeg => (1.5, 0.3),
         ColliderBone::LeftHand | ColliderBone::RightHand => (0.3, 0.3),
