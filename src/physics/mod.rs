@@ -99,9 +99,11 @@ pub(crate) const DEFAULT_RIG_COLLIDER_BONE_NAMES: [&str; 16] = [
     "lowerarm01.R",
     "wrist.L",
     "wrist.R",
-    // The neck's reference verts straddle the neck01/neck02 joint, and
-    // neck02's origin is 4.5 mm from the collider centre; neck01's is 28 mm.
-    "neck02",
+    // The neck collider's midpoint is 1.6 cm from neck01's segment and 2.1 cm
+    // from neck02's, and neck01 holds the largest share of the neck tube's
+    // skin (92 vs 40 weighted units), so it follows neck01. The two reference
+    // verts are a seam: front is head-weighted, back is spine01-weighted.
+    "neck01",
     "head",
 ];
 

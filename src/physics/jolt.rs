@@ -136,7 +136,7 @@ pub(crate) struct ColliderGeometry {
     pub offsets: HashMap<ColliderBone, ColliderOffset>,
     pub shapes: HashMap<ColliderBone, bevy_jolt::RagdollShape>,
     /// The joint bone whose origin anchors this collider's joint (chest at
-    /// `spine03`, neck at `neck02`, head at `head`, limbs at their own bone).
+    /// `spine03`, neck at `neck01`, head at `head`, limbs at their own bone).
     pub anchors: HashMap<ColliderBone, Entity>,
     /// Framed axes for shoulders and ankles, in each side's seated frame.
     pub framed: HashMap<ColliderBone, FramedAxes>,
@@ -266,13 +266,13 @@ const fn joint_limit(bone: ColliderBone) -> JointLimit {
 /// Which skeleton bone's origin anchors a collider's joint to its parent.
 /// A bone's origin sits at its start (the joint that moves it), so for limbs
 /// the collider's own bone is the pivot; the chest pivots at `spine03`, the
-/// neck at `neck02`, the head at `head`, and the pelvis root has no joint.
+/// neck at `neck01`, the head at `head`, and the pelvis root has no joint.
 /// `None` = no joint.
 pub(crate) const fn joint_anchor_bone(bone: ColliderBone) -> Option<&'static str> {
     match bone {
         ColliderBone::Pelvis => None,
         ColliderBone::Chest => Some("spine03"),
-        ColliderBone::Neck => Some("neck02"),
+        ColliderBone::Neck => Some("neck01"),
         // The head bone's origin is the skull base the skin already pivots
         // around; an anchor below it sweeps the whole head through an arc.
         ColliderBone::Head => Some("head"),
@@ -536,7 +536,7 @@ pub(crate) fn spawn_colliders(
             // model-space placement is exact with no bone reads.
             let part_world = character_world * collider_to_model;
             // Anchor at the mapped bone's origin (bind pose): limbs pivot at
-            // their own bone start, chest at spine03, neck at neck02, head at
+            // their own bone start, chest at spine03, neck at neck01, head at
             // the head bone. Pelvis has no joint; its anchor is unused but
             // kept at its center.
             let anchor = joint_anchor_bone(collider)
