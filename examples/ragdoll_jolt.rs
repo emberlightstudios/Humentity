@@ -260,6 +260,7 @@ fn draw_joint_anchors(
     part_poses: Query<&GlobalTransform>,
     mut gizmos: Gizmos,
 ) {
+    return;
     for (ragdoll_spec, baked_parts) in &ragdolls {
         for (part_index, part_spec) in ragdoll_spec.parts.iter().enumerate() {
             let Some(parent_index) = part_spec.parent_part else {
