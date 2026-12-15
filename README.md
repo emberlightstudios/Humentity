@@ -73,9 +73,8 @@ fn spawn_character(
     morphs.insert("gender", 0.0);
     let woman_shape = shape_assets.add(CharacterShape::new("female", morphs));
 
-    // 2. A template is an ordered list of labelled shape handles, and the mesh build key.
-    // `new` puts every shape in `DEFAULT_SHAPE_GROUP`; `TemplateShape` names a group.
-    let template = template_assets.add(CharacterTemplate::new([woman_shape]));
+    // 2. A template is an ordered list of (group, shape) entries, and the mesh build key.
+    let template = template_assets.add(CharacterTemplate::new([("body", woman_shape)]));
 
     let mesh = asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy");
 

@@ -27,9 +27,6 @@ use bevy::prelude::*;
 use crate::loaders::CharacterShape;
 use crate::NAME_INTERNER;
 
-/// Group label given to shapes built through [`CharacterTemplate::new`].
-pub const DEFAULT_SHAPE_GROUP: &str = "default";
-
 /// One shape on a template with the group label it was authored under.
 ///
 /// The group is a label, not a weighting rule: the runtime applies the profile's
@@ -41,6 +38,12 @@ pub struct TemplateShape {
     pub group: &'static str,
 }
 
+impl From<(&'static str, Handle<CharacterShape>)> for TemplateShape {
+    fn from((group, shape): (&'static str, Handle<CharacterShape>)) -> Self {
+        Self { shape, group }
+    }
+}
+
 #[derive(Asset, TypePath, Clone, Debug, Default)]
 pub struct CharacterTemplate {
     /// Set by the asset loader from the file stem. Empty for code-constructed templates.
@@ -49,19 +52,18 @@ pub struct CharacterTemplate {
 }
 
 impl CharacterTemplate {
-    /// A template whose shapes all sit in [`DEFAULT_SHAPE_GROUP`].
-    pub fn new(shapes: impl IntoIterator<Item = Handle<CharacterShape>>) -> Self {
-        Self::from_shapes(shapes.into_iter().map(|shape| TemplateShape {
-            shape,
-            group: DEFAULT_SHAPE_GROUP,
-        }))
-    }
-
-    /// A template built from labelled shape entries, in mesh-build order.
-    pub fn from_shapes(shapes: impl IntoIterator<Item = TemplateShape>) -> Self {
+    /// A template from `(group, shape)` entries, in mesh-build order. Each entry
+    /// names its own group; a static label is passed directly, a dynamic one
+    /// must be interned through [`NAME_INTERNER`] first.
+    pub fn new(
+        shapes: impl IntoIterator<Item = (&'static str, Handle<CharacterShape>)>,
+    ) -> Self {
         Self {
             name: String::new(),
-            shapes: shapes.into_iter().collect(),
+            shapes: shapes
+                .into_iter()
+                .map(|(group, shape)| TemplateShape { shape, group })
+                .collect(),
         }
     }
 
@@ -152,7 +154,10 @@ impl AssetLoader for CharacterTemplateAssetLoader {
                 });
             }
         }
-        let mut template = CharacterTemplate::from_shapes(entries);
+        let mut template = CharacterTemplate {
+            name: String::new(),
+            shapes: entries,
+        };
 
         let name = load_context
             .path()

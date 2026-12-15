@@ -77,7 +77,7 @@ fn add_humans(
     let bodybuilder_shape = shape_assets.add(CharacterShape::new(BODYBUILDER, bodybuilder_targets));
     let baby_shape = shape_assets.add(CharacterShape::new(BABY, baby_targets));
     let template_handle =
-        template_assets.add(CharacterTemplate::new([bodybuilder_shape, baby_shape]));
+        template_assets.add(CharacterTemplate::new([("body", bodybuilder_shape), ("body", baby_shape)]));
 
     // Previously defined shapes will now appear as morph targets on the template's mesh
     // The HumanShapeConfig type controls template access and applies our morph targets.

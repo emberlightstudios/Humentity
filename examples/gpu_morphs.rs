@@ -60,7 +60,7 @@ fn trigger_morph_build(
     // Template order is the morph-weight order: [bodybuilder, baby].
     let bodybuilder_shape = shape_assets.add(CharacterShape::new(BODYBUILDER, bodybuilder_targets));
     let baby_shape = shape_assets.add(CharacterShape::new(BABY, baby_targets));
-    let template = templates.add(CharacterTemplate::new([bodybuilder_shape, baby_shape]));
+    let template = templates.add(CharacterTemplate::new([("body", bodybuilder_shape), ("body", baby_shape)]));
     let part = asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy");
     mesh_builder.trigger(LoadAssetMeshJob::Single {
         part: part.clone(),

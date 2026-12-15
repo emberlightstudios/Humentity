@@ -71,7 +71,7 @@ fn add_humans(
 
     let shape = shape_assets.add(CharacterShape::new(SHAPE_NAME, morph_targets));
 
-    let template_handle = template_assets.add(CharacterTemplate::new([shape]));
+    let template_handle = template_assets.add(CharacterTemplate::new([("body", shape)]));
 
     let lod0 = asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy");
     let lod1 = asset_server.load::<MhcloAsset>("proxymeshes/proxy4817/proxy4817.proxy");

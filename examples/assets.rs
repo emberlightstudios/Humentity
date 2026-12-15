@@ -53,7 +53,7 @@ fn add_human(
 
     let shape_handle = shape_assets.add(CharacterShape::new(FEMALE_SHAPE, morph_targets));
 
-    let template_handle = template_assets.add(CharacterTemplate::new([shape_handle]));
+    let template_handle = template_assets.add(CharacterTemplate::new([("body", shape_handle)]));
 
     let basemesh = asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy");
     let eyes = asset_server.load::<MhcloAsset>(EYES);

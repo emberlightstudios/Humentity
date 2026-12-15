@@ -119,7 +119,7 @@ fn add_humans(
     morph_targets.insert("age", 0.);
 
     let shape_handle = shape_assets.add(CharacterShape::new(BABY, morph_targets));
-    let template_handle = templates.add(CharacterTemplate::new([shape_handle]));
+    let template_handle = templates.add(CharacterTemplate::new([("body", shape_handle)]));
 
     // Spawn the raw GLB animation scene for comparison, includes basemesh+helpers
     let clip_handle =

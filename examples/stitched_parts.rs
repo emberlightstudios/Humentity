@@ -50,9 +50,9 @@ fn add_humans(
     expression_targets.insert("jawOpen", 1.0);
     let expression_shape = shape_assets.add(CharacterShape::new("jawOpen", expression_targets));
 
-    let body_template_handle = template_assets.add(CharacterTemplate::new([shape.clone()]));
+    let body_template_handle = template_assets.add(CharacterTemplate::new([("body", shape.clone())]));
     let head_template_handle =
-        template_assets.add(CharacterTemplate::new([shape, expression_shape]));
+        template_assets.add(CharacterTemplate::new([("body", shape), ("expression", expression_shape)]));
 
     // Split pieces for stitched demonstration
     let headless =

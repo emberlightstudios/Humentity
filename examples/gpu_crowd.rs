@@ -51,7 +51,7 @@ fn trigger_crowd_build(
     mut shape_assets: ResMut<Assets<CharacterShape>>,
 ) {
     let shape = shape_assets.add(CharacterShape::new("neutral", MorphTargets::default()));
-    let template = templates.add(CharacterTemplate::new([shape]));
+    let template = templates.add(CharacterTemplate::new([("body", shape)]));
     let lod_part_handles = [
         asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy"),
         asset_server.load::<MhcloAsset>("proxymeshes/proxy4817/proxy4817.proxy"),

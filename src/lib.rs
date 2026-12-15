@@ -66,7 +66,7 @@ pub mod prelude {
             BoneJsonConfig, BoneTransformSpec, CategoryMorphsAsset, CharacterShape,
             CharacterShapeAssetLoader, CharacterShapeProfile, CharacterShapeProfileAssetLoader,
             CharacterTemplate, CharacterTemplateAssetLoader, CompositeTarget,
-            DEFAULT_SHAPE_GROUP, TemplateShape,
+            TemplateShape,
             CompositeTargetsAsset, MacroBounds, MacroDataAsset, MacroDataAssetLoader, MhcloAsset,
             MhcloAssetLoader, MhcloScaleAxis, MhcloVertexMap, ObjVertsAsset, ObjVertsAssetLoader,
             ObjVertsSettings, OppositesAsset, ProfileError, ReferenceRigAsset, RigConfigAsset,
