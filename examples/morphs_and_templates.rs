@@ -73,7 +73,11 @@ fn add_humans(
     bodybuilder_targets.insert("weight", 1.);
 
     // Templates can be created at runtime or loaded from toml. A template holds
-    // shape handles; its shape order is the morph-target and weight order.
+    // weighted entries; its entry order is the morph-target and weight order.
+    // Each entry names a group: both shapes here are alternative body builds, so
+    // they share the "body" label. The label is only a tag a consumer can filter
+    // by (shapes_in("body")); it does not normalise weights, so a profile still
+    // picks weights that sum as the author intends.
     let bodybuilder_shape = shape_assets.add(CharacterShape::new(BODYBUILDER, bodybuilder_targets));
     let baby_shape = shape_assets.add(CharacterShape::new(BABY, baby_targets));
     let template_handle =
