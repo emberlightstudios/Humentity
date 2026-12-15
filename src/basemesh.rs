@@ -11,6 +11,10 @@ use crate::loaders::{ObjVertsAsset, VertexGroupsAsset};
 #[derive(Resource)]
 pub struct BaseMesh {
     pub vertices: Arc<Vec<Vec3>>,
+    /// The helper file's face triangles in file vertex order, so the basemesh
+    /// vertices are the first `VertexGroups["body"]` range and their triangles
+    /// are those whose three indices fall inside it.
+    pub triangles: Arc<Vec<[u32; 3]>>,
     #[allow(dead_code)]
     handle: Handle<ObjVertsAsset>,
 }
@@ -25,6 +29,7 @@ impl BaseMesh {
             .load(path);
         Self {
             vertices: default(),
+            triangles: default(),
             handle,
         }
     }
@@ -72,6 +77,7 @@ pub(crate) fn extract_basemesh_asset(
             && asset.is_basemesh_helpers
         {
             meshes.vertices = Arc::new(asset.vertices.clone());
+            meshes.triangles = Arc::new(asset.triangles.clone());
             return;
         }
     }
