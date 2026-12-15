@@ -25,8 +25,7 @@ use bevy::prelude::*;
 
 use crate::loaders::CharacterShape;
 
-/// Group label given to shapes built through [`CharacterTemplate::new`], and to
-/// entries a template file does not place in a named group.
+/// Group label given to shapes built through [`CharacterTemplate::new`].
 pub const DEFAULT_SHAPE_GROUP: &str = "default";
 
 /// One shape on a template with the group label it was authored under.
@@ -111,6 +110,7 @@ impl AssetLoader for CharacterTemplateAssetLoader {
         }
         #[derive(serde::Deserialize)]
         struct RawTemplate {
+            #[serde(rename = "group")]
             groups: Vec<RawGroup>,
         }
 
