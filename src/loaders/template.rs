@@ -20,10 +20,12 @@
 use std::sync::Arc;
 
 use bevy::asset::{AssetLoader, LoadContext, io::Reader};
+use bevy::ecs::intern::Internable;
 use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 
 use crate::loaders::CharacterShape;
+use crate::NAME_INTERNER;
 
 /// Group label given to shapes built through [`CharacterTemplate::new`].
 pub const DEFAULT_SHAPE_GROUP: &str = "default";
@@ -35,7 +37,8 @@ pub const DEFAULT_SHAPE_GROUP: &str = "default";
 #[derive(Clone, Debug)]
 pub struct TemplateShape {
     pub shape: Handle<CharacterShape>,
-    pub group: String,
+    /// Interned through [`NAME_INTERNER`], so labels compare without allocation.
+    pub group: &'static str,
 }
 
 #[derive(Asset, TypePath, Clone, Debug, Default)]
@@ -50,7 +53,7 @@ impl CharacterTemplate {
     pub fn new(shapes: impl IntoIterator<Item = Handle<CharacterShape>>) -> Self {
         Self::from_shapes(shapes.into_iter().map(|shape| TemplateShape {
             shape,
-            group: DEFAULT_SHAPE_GROUP.to_string(),
+            group: DEFAULT_SHAPE_GROUP,
         }))
     }
 
@@ -130,6 +133,7 @@ impl AssetLoader for CharacterTemplateAssetLoader {
                     "template group has an empty name",
                 )));
             }
+            let group_name: &'static str = NAME_INTERNER.intern(&group.name).leak();
             for shape_path in group.shapes {
                 // A profile's weight table is keyed by shape name, so one shape
                 // listed under two groups would give that name two meanings.
@@ -144,7 +148,7 @@ impl AssetLoader for CharacterTemplateAssetLoader {
                 }
                 entries.push(TemplateShape {
                     shape: load_context.load::<CharacterShape>(shape_path),
-                    group: group.name.clone(),
+                    group: group_name,
                 });
             }
         }
