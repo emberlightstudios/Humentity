@@ -1,8 +1,16 @@
-//! Character templates: an ordered list of shape handles and nothing else.
+//! Character templates: an ordered list of labelled shape handles.
 //!
 //! The mesh build turns each shape into one morph target, in this order, so the
 //! order is the contract between a template and a character's weight vector.
 //! Shapes carry all the morph data; see [`crate::loaders::CharacterShape`].
+//!
+//! Each shape carries a group label. The label is metadata only: the shape
+//! blend is still `base + Σ weight × delta` over every shape in template order,
+//! and whether a profile's weights should be normalised within one group (for
+//! example four mouth shapes beside four eye shapes) or across the whole
+//! template (eight interchangeable full-face shapes) is the author's choice.
+//! Consumers that want one category of shapes (a collision field built from the
+//! body shapes only) filter by label with [`CharacterTemplate::shapes_in`].
 //!
 //! Build-once: create the template fully, add it to the asset store, then never
 //! mutate it. Mesh builds are cached by template handle, so pushing or clearing
@@ -12,23 +20,52 @@
 use std::sync::Arc;
 
 use bevy::asset::{AssetLoader, LoadContext, io::Reader};
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 
 use crate::loaders::CharacterShape;
+
+/// Group label given to shapes built through [`CharacterTemplate::new`], and to
+/// entries a template file does not place in a named group.
+pub const DEFAULT_SHAPE_GROUP: &str = "default";
+
+/// One shape on a template with the group label it was authored under.
+///
+/// The group is a label, not a weighting rule: the runtime applies the profile's
+/// weights as written, in template order.
+#[derive(Clone, Debug)]
+pub struct TemplateShape {
+    pub shape: Handle<CharacterShape>,
+    pub group: String,
+}
 
 #[derive(Asset, TypePath, Clone, Debug, Default)]
 pub struct CharacterTemplate {
     /// Set by the asset loader from the file stem. Empty for code-constructed templates.
     pub name: String,
-    pub shapes: Vec<Handle<CharacterShape>>,
+    pub shapes: Vec<TemplateShape>,
 }
 
 impl CharacterTemplate {
+    /// A template whose shapes all sit in [`DEFAULT_SHAPE_GROUP`].
     pub fn new(shapes: impl IntoIterator<Item = Handle<CharacterShape>>) -> Self {
+        Self::from_shapes(shapes.into_iter().map(|shape| TemplateShape {
+            shape,
+            group: DEFAULT_SHAPE_GROUP.to_string(),
+        }))
+    }
+
+    /// A template built from labelled shape entries, in mesh-build order.
+    pub fn from_shapes(shapes: impl IntoIterator<Item = TemplateShape>) -> Self {
         Self {
             name: String::new(),
             shapes: shapes.into_iter().collect(),
         }
+    }
+
+    /// The template's shapes that carry `group`, in template order.
+    pub fn shapes_in<'a>(&'a self, group: &'a str) -> impl Iterator<Item = &'a TemplateShape> {
+        self.shapes.iter().filter(move |entry| entry.group == group)
     }
 
     /// Every shape handle resolved, in template order. `None` until they all
@@ -39,9 +76,18 @@ impl CharacterTemplate {
     ) -> Option<Vec<&'a CharacterShape>> {
         self.shapes
             .iter()
-            .map(|handle| shapes.get(handle))
+            .map(|entry| shapes.get(&entry.shape))
             .collect()
     }
+}
+
+/// Shape names come from the asset file stem (`<name>.shape.toml`), so the
+/// loader can reject a template that lists one twice without loading it.
+fn shape_name_from_path(path: &str) -> Option<&str> {
+    std::path::Path::new(path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .and_then(|stem| stem.strip_suffix(".shape"))
 }
 
 #[derive(Default, TypePath)]
@@ -58,26 +104,51 @@ impl AssetLoader for CharacterTemplateAssetLoader {
         _settings: &Self::Settings,
         load_context: &mut LoadContext<'_>,
     ) -> Result<Self::Asset, Self::Error> {
+        #[derive(serde::Deserialize)]
+        struct RawGroup {
+            name: String,
+            shapes: Vec<String>,
+        }
+        #[derive(serde::Deserialize)]
+        struct RawTemplate {
+            groups: Vec<RawGroup>,
+        }
+
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).await.map_err(Arc::new)?;
         let text = String::from_utf8(bytes)
             .map_err(|e| Arc::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))?;
-        #[derive(serde::Deserialize)]
-        struct RawTemplate {
-            shapes: Vec<String>,
-        }
-
         let raw: RawTemplate = toml::from_str(&text)
             .map_err(|e| Arc::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))?;
-        let shapes = raw
-            .shapes
-            .iter()
-            .map(|shape_path| load_context.load::<CharacterShape>(shape_path.clone()))
-            .collect();
-        let mut template = CharacterTemplate {
-            name: String::new(),
-            shapes,
-        };
+
+        let mut seen: HashSet<String> = HashSet::default();
+        let mut entries = Vec::new();
+        for group in raw.groups {
+            if group.name.is_empty() {
+                return Err(Arc::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "template group has an empty name",
+                )));
+            }
+            for shape_path in group.shapes {
+                // A profile's weight table is keyed by shape name, so one shape
+                // listed under two groups would give that name two meanings.
+                let name = shape_name_from_path(&shape_path).unwrap_or(shape_path.as_str());
+                if !seen.insert(name.to_string()) {
+                    return Err(Arc::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        format!(
+                            "template lists shape '{name}' more than once; profile weights are keyed by shape name, so each shape may appear once across all groups"
+                        ),
+                    )));
+                }
+                entries.push(TemplateShape {
+                    shape: load_context.load::<CharacterShape>(shape_path),
+                    group: group.name.clone(),
+                });
+            }
+        }
+        let mut template = CharacterTemplate::from_shapes(entries);
 
         let name = load_context
             .path()

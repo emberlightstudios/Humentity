@@ -46,4 +46,6 @@ pub use rotation_only_animation::{
 pub use target::{TargetAsset, TargetAssetLoader, TargetDelta};
 
 pub use shape::{CharacterShape, CharacterShapeAssetLoader};
-pub use template::{CharacterTemplate, CharacterTemplateAssetLoader};
+pub use template::{
+    CharacterTemplate, CharacterTemplateAssetLoader, DEFAULT_SHAPE_GROUP, TemplateShape,
+};

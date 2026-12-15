@@ -73,7 +73,8 @@ fn spawn_character(
     morphs.insert("gender", 0.0);
     let woman_shape = shape_assets.add(CharacterShape::new("female", morphs));
 
-    // 2. A template is an ordered list of shape handles, and the mesh build key
+    // 2. A template is an ordered list of labelled shape handles, and the mesh build key.
+    // `new` puts every shape in `DEFAULT_SHAPE_GROUP`; `TemplateShape` names a group.
     let template = template_assets.add(CharacterTemplate::new([woman_shape]));
 
     let mesh = asset_server.load::<MhcloAsset>("proxymeshes/basemesh/basemesh.proxy");
@@ -157,7 +158,7 @@ fn attach_mesh(
 
 2. **Load** — Call `load_and_insert_humentity_assets` to load the MakeHuman basemesh, vertex groups, morph targets, rig config, and rig weights. The reference skeleton hierarchy and bind poses are built from the rig JSON and helper vertices. MPFB roll angles are converted from Blender's Z-up frame to the MakeHuman model's Y-up frame; no reference skeleton GLB is required. Gate the rest on `HumentityAssetsReady`.
 
-3. **Morph** — Create `CharacterShape` assets: named MakeHuman morph slider values, baked once into a sparse delta over basemesh vertices. A shape holds no template and no part, so it is reusable. Then create a `CharacterTemplate` listing those shape handles in order; the template is the mesh-build key and its shape order is the order of the baked morph targets. The template system bakes hundreds of underlying MakeHuman shape keys into a compact set of morph targets. Finally a `CharacterShapeProfile` (template handle + one weight per shape) says which shapes this character shows.
+3. **Morph** — Create `CharacterShape` assets: named MakeHuman morph slider values, baked once into a sparse delta over basemesh vertices. A shape holds no template and no part, so it is reusable. Then create a `CharacterTemplate` listing those shape handles in order; the template is the mesh-build key and its shape order is the order of the baked morph targets. Each shape also carries a group label — `TemplateShape { shape, group }` in code, or `[[group]] name = "…"` blocks in a template `.toml` — which is a label only: it lets a consumer select one category of shapes (a collision field built from the `body` group, say) while the blend stays `base + Σ weight × delta` over every shape in order, with the profile's weights applied as written. Normalising weights within one group (four mouth shapes beside four eye shapes) or across the whole template (eight interchangeable face shapes) is therefore the author's choice, not the runtime's. The template system bakes hundreds of underlying MakeHuman shape keys into a compact set of morph targets. Finally a `CharacterShapeProfile` (template handle + one weight per shape) says which shapes this character shows.
 
 4. **Build** — Trigger a `LoadAssetMeshJob` (single or stitched) via the `MhcloMeshBuilder` resource. The job loads OBJ data and morph targets, then spawns a background thread to build the final mesh with the correct bone weights for the requested LOD. The result is sent back over a channel and cached in `CachedMhcloMeshHandles`. This is non-blocking — the main thread continues while the mesh is built asynchronously. CPU meshes use `MeshBuildLod::Cpu(lod)`; GPU crowd meshes use `MeshBuildLod::Gpu`.
 
